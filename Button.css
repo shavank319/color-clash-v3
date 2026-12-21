@@ -1,0 +1,10 @@
+.btn { appearance:none; border:1px solid transparent; border-radius:11px; font:inherit; font-size:.90rem; font-weight:750; min-height:44px; padding:11px 18px; display:inline-flex; gap:8px; align-items:center; justify-content:center; cursor:pointer; transition:background .16s,transform .16s,box-shadow .16s; white-space:nowrap; }
+.btn:hover:not(:disabled) { transform:translateY(-2px); filter:brightness(1.07); }
+.btn:active:not(:disabled) { transform:translateY(1px); }
+.btn:disabled { opacity:.42; cursor:not-allowed; }
+.btn-primary { background:var(--accent); color:#172115; box-shadow:0 4px 18px #bbff7020; }
+.btn-success { background:#63dfb2; color:#0c2b24; }
+.btn-secondary { background:var(--surface-raised); color:var(--text); border-color:var(--line); }
+.btn-danger { background:#ff675d; color:#311518; }
+.btn-ghost { background:transparent; color:var(--muted); border-color:var(--line); }
+.btn-wide { width:100%; }

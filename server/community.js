@@ -18,6 +18,7 @@ export function communityStore(db){
  CREATE TABLE IF NOT EXISTS equipped(handle TEXT PRIMARY KEY,item TEXT);
  CREATE TABLE IF NOT EXISTS inventory(handle TEXT,item TEXT,PRIMARY KEY(handle,item));
  CREATE TABLE IF NOT EXISTS recovery(handle TEXT PRIMARY KEY,digest TEXT);
+ CREATE TABLE IF NOT EXISTS bug_reports(id TEXT PRIMARY KEY,handle TEXT,body TEXT,created INTEGER);
  `)
  const get=(q,...args)=>db.prepare(q).get(...args)
  const all=(q,...args)=>db.prepare(q).all(...args)
@@ -27,14 +28,16 @@ export function communityStore(db){
  const blocked=(a,b)=>!!get("SELECT 1 FROM blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)",a,b,b,a)
  const banned=h=>!!get("SELECT 1 FROM bans WHERE handle=?",h)
  const members=h=>get("SELECT club FROM members WHERE handle=?",h)?.club||null
- const recent=new Map(),messages=[],catalog={"Aurora":100,"Carbon":200,"Solar":300}
+ const recent=new Map(),messages=[],catalog={"Aurora":100,"Carbon":200,"Solar":300,"Nebula":400,"Glacier":500,"Emberwave":600}
  const clean=s=>typeof s==="string"?s.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu," ").trim():""
  const view=h=>{
   const user=get("SELECT coins FROM users WHERE handle=?",h)
   const day=Date.now()-Date.now()%86400000
   const week=day-((new Date(day).getUTCDay()+6)%7)*86400000
   const missions={daily:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,day).n,weekly:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,week).n}
-  return {...user,missions,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
+  const month=Date.UTC(new Date(day).getUTCFullYear(),new Date(day).getUTCMonth(),1)
+  const season={wins:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,month).n,games:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,month).n,tiers:[{wins:15,coins:200},{wins:30,coins:300},{wins:50,coins:500}]}
+  return {...user,missions,season,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
    badges:all("SELECT period FROM rewards WHERE handle=? ORDER BY period",h).map(r=>r.period.split(":")[0]).filter((v,i,a)=>a.indexOf(v)===i),
    history:all("SELECT id,mode,won,created FROM match_log WHERE handle=? ORDER BY created DESC LIMIT 30",h),
    clubs:all("SELECT c.name,COUNT(m.handle) members,COALESCE(SUM((SELECT COUNT(*) FROM match_log l WHERE l.handle=m.handle AND l.won=1 AND l.created>=?)),0) wins FROM clubs c LEFT JOIN members m ON m.club=c.name GROUP BY c.name ORDER BY wins DESC,c.name LIMIT 30",week),
@@ -53,7 +56,7 @@ export function communityStore(db){
    const inserted=run("INSERT OR IGNORE INTO match_log VALUES(?,?,?,?,?)",room.matchId,p.handle,room.mode,won,now).changes
    if(inserted)run("UPDATE users SET games=games+1,wins=wins+?,xp=xp+?,coins=coins+? WHERE handle=?",won,won?60:15,won?30:10,p.handle)
    if(inserted){
-    for(const [period,start,threshold,coins,filter] of [["day",day,3,25,""],["week",week,5,100," AND won=1"],["season",month,15,200," AND won=1"]]){
+    for(const [period,start,threshold,coins,filter] of [["day",day,3,25,""],["week",week,5,100," AND won=1"],["season",month,15,200," AND won=1"],["season30",month,30,300," AND won=1"],["season50",month,50,500," AND won=1"]]){
      const count=get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?"+filter,p.handle,start).n
      if(count>=threshold&&run("INSERT OR IGNORE INTO rewards VALUES(?,?)",p.handle,period+":"+start).changes)run("UPDATE users SET coins=coins+? WHERE handle=?",coins,p.handle)
     }
@@ -86,6 +89,13 @@ export function communityStore(db){
      if(!exists(target)||target===h)return fail("Choose another player.")
      if(action==="block"){run("INSERT OR IGNORE INTO blocks VALUES(?,?)",h,target);run("DELETE FROM links WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)",h,target,target,h)}
      else run("DELETE FROM blocks WHERE owner=? AND target=?",h,target)
+    }
+    if(action==="bug"){
+     const body=clean(req.reason)
+     if(body.length<8||body.length>600)return fail("Describe the issue in 8–600 characters.")
+     if(get("SELECT id FROM bug_reports WHERE handle=? AND created>?",h,Date.now()-300000))return fail("Wait five minutes between bug reports.")
+     run("INSERT INTO bug_reports VALUES(?,?,?,?)",randomUUID(),h,body,Date.now())
+     run("DELETE FROM bug_reports WHERE created<?",Date.now()-90*86400000)
     }
     if(action==="report"){
      const reason=clean(req.reason)
@@ -130,7 +140,7 @@ export function communityStore(db){
     }
     if(action==="admin"){
      if(!process.env.ADMIN_HANDLES?.split(",").includes(h))return fail("Administrator access required.")
-     return ack({ok:true,reports:all("SELECT * FROM reports WHERE status='open' ORDER BY created DESC LIMIT 100"),bans:all("SELECT handle FROM bans"),online:io.engine.clientsCount,uptime:Math.round(process.uptime()),memoryMB:Math.round(process.memoryUsage().rss/(1024*1024))})
+     return ack({ok:true,reports:all("SELECT * FROM reports WHERE status='open' ORDER BY created DESC LIMIT 100"),bans:all("SELECT handle FROM bans"),bugs:all("SELECT * FROM bug_reports ORDER BY created DESC LIMIT 100"),online:io.engine.clientsCount,uptime:Math.round(process.uptime()),memoryMB:Math.round(process.memoryUsage().rss/(1024*1024))})
     }
     if(action==="resolve"||action==="ban"||action==="unban"){
      if(!process.env.ADMIN_HANDLES?.split(",").includes(h))return fail("Administrator access required.")

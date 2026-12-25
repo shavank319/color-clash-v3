@@ -32,3 +32,7 @@
 .card-back-brand { text-align:center; line-height:.93; font-size:calc(var(--card-width, 91px) * .13); letter-spacing:.06em; }
 .cc-card-enter { animation:card-arrive .34s cubic-bezier(.22,.8,.23,1.15) both; }
 @keyframes card-arrive { from { transform:translateY(-28px) rotate(-7deg) scale(.85); opacity:0; } to { transform:none; opacity:1; } }
+.cc-color-symbol{display:none;position:absolute;top:5%;right:8%;font-size:calc(var(--card-width,91px)*.18);line-height:1;font-weight:900}
+[data-colorblind=on] .cc-color-symbol{display:block}
+[data-colorblind=on] .cc-card-shape{box-shadow:inset 0 0 0 3px #161b3344}
+@media(prefers-reduced-motion:no-preference){[data-motion=on][data-quality=high] .card-control:hover .cc-card,[data-motion=on][data-quality=ultra] .card-control:hover .cc-card{filter:brightness(1.09);transition:filter .15s}}

@@ -17,7 +17,7 @@ function Card({ color, value, faceDown = false, animate = false }) {
         </>
       ) : (
         <>
-          <span className="cc-corner">{label}</span>
+          <span className="cc-corner">{label}</span><span className="cc-color-symbol">{{red:"▲",yellow:"◆",green:"●",blue:"■",black:"✦",orange:"⬟",pink:"♥",purple:"✚",teal:"◒"}[color]||color?.slice(0,1).toUpperCase()}</span>
           <div className="cc-card-shape"><span className={`cc-mark ${String(label).length > 1 ? "cc-mark-wide" : ""}`}>{label}</span></div>
           {names[value] && <span className="cc-action-name">{names[value]}</span>}
           <span className="cc-corner cc-corner-bottom">{label}</span>

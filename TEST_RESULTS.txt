@@ -1,17 +1,36 @@
-Color Clash V100 verification — release candidate
-Base: V60 source, GitHub main 2668b5b14f99011ac5c65fa8d747143a5449bd16
-Node.js 24.24.0, Vite 8.4.2, Chromium 158 local test binary
-PASS: production build
-PASS: 59 automated Node tests, 0 failures, 0 skipped (sequential rerun, 41.6 s)
-PASS: V100 feature tests: custom stack and draw rules, Pulse/Shield, adaptive AI, public snapshot replay access/retention, preference whitelist and isolation, single-elimination bracket progression, mock Google identity linking and origin checks, 4 authenticated players in ranked 2v2, mutual friend messages, preference sync and bot continuation.
-PASS: render-smoke UI — aliases, guest invites, guest entry, ten-seat board, hand actions, turn clock, warning color, audio settings, effects, reduced motion, victory, online lobby.
-PASS: Chromium desktop and mobile (390 px viewport) in separate contexts and hostnames — private cup creation, code join, match start, in-match chat, viewport fit; campaign entry; four-step interactive tutorial.
-PASS: local load — 40 connected clients, 20 rooms, 80 acknowledged requests, median 50.5 ms / p95 419.6 ms. Local simulation only; no internet latency/capacity claim.
-PASS: isolated SQLite backup and restore-check; integrity_check ok, 1 test account restored.
-PASS: local launcher with port 3012 occupied, detected conflict and listened on 3013. Did not terminate the older listener.
-PASS: four standalone offline pages generated.
-PASS: authorization tests for spectator privacy, profiles, replays, DMs, admin role, access key rotation, invalid OAuth state, mock OAuth account link and origin; no independent penetration test.
-Initial sequential run found one voice-roster timing race. Server now sends the new roster before acknowledgement; full rerun passed 59/59.
-Lint: no reported errors; warnings remain in React/QR and hook patterns.
-NOT TESTED: live Google provider, real physical Android/iOS/Windows installation, native signed builds, real cross-network voice/TURN, production DB migration/restore, public security audit, large-scale or distributed hosting. Browser viewport emulation is not real mobile hardware.
-No merge or live deployment was performed for V100.
+COLOR CLASH V200 — LOCAL RELEASE-CANDIDATE VERIFICATION
+Date: 25 December 2026. Node.js 24.24.0 / npm 11.21.3.
+The live Render service was not modified, and production player data was not accessed.
+
+PASS — npm run build (Vite 8.4.2, 80 transformed modules)
+PASS — ACCOUNT_DB=:memory: node --test --test-concurrency=1 (63 passed, 0 failed)
+  Includes previous gameplay, AI, all mode/Flip visibility, unlimited Flip hands,
+  15-second timeout, reconnect, spectator privacy, server trust, ranked, OAuth mock,
+  shop and reward idempotence, chat, voice signaling, and four new V200 tests.
+  New tests cover valid/corrupt local saves, encrypted snapshots and wrong
+  passwords, five-round 32-player bracket progression, password room listing,
+  host authorization and text mute, two-client real process restart, preserved
+  private hands, frozen turn during recovery, restarted clock, export and deletion.
+  Existing ranked test updated from fixed +16 to +20 for equal-rated placement.
+PASS — npm run test:ui (server-render smoke: aliases, lobby, guest entry,
+  ten-seat board, timer, announcements, audio settings, reduced motion, victory).
+PASS — Python Playwright Chromium, independent desktop (1280px) and mobile
+  (390px, touch emulation) browser contexts on localhost vs 127.0.0.1:
+  private cup join/start, in-match chat, no horizontal overflow;
+  campaign entry, local match resume after reload, four-step mobile tutorial.
+PASS — LOAD_ROOMS=40 npm run test:load: 80 local clients / 40 simultaneous rooms,
+  160 acknowledged requests; median 116.2 ms, p95 531.7 ms.
+  Local synthetic load only; not an internet or production capacity benchmark.
+PASS — Database backup and isolated restore (integrity_check=ok, 1 dummy account).
+PASS — node standalone.mjs generated four offline HTML pages.
+PASS — fresh npm ci --include=dev (48 packages installed).
+PASS — npm audit and npm audit --omit=dev reported 0 known vulnerabilities at test time.
+LINT — completed with warnings (existing React/QR rules plus state effects);
+  no lint errors reported.
+
+NOT VERIFIED: real devices on separate networks; actual microphone audio and TURN,
+real Google OAuth, signed Android/iOS/Windows applications, managed database,
+multi-region/multi-instance failover, production stress/security/accessibility audit,
+full Hindi localization, external email provider, closed beta, live deployment.
+The dependency audit is not a security certification. FEATURES.md lists the
+remaining development scope. Use isolated staging before public rollout.

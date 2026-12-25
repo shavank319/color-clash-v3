@@ -22,6 +22,15 @@ export default function Account({connected,setName,prefs,setPrefs}){
   if(!window.confirm("Link your Google identity to this existing Color Clash account?"))return
   try{const r=await fetch("/auth/google/link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})}),data=await r.json();if(!r.ok||!data.url)throw Error(data.error||"Link failed");location.assign(data.url)}catch(e){note(e.message)}
  }
+ function privacy(action){
+  const confirmation=action==="delete"?window.prompt("This permanently deletes your account and online progress. Type your handle to confirm."):null
+  if(action==="delete"&&confirmation!==user?.handle)return
+  socket.timeout(5000).emit("account",{action,confirm:confirmation,key},(err,r)=>{
+   if(err||!r?.ok)return note(r?.error||"Privacy request failed.")
+   if(r.deleted){localStorage.removeItem("ccAccess");localStorage.removeItem("guestName");location.reload();return}
+   const url=URL.createObjectURL(new Blob([JSON.stringify(r.data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="color-clash-account.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note("Account export downloaded.")
+  })
+ }
  function request(action,target=handle){
    socket.timeout(5000).emit("account",{action,handle:target},(err,r)=>{
     if(err||!r?.ok)return note(r?.error||"Reconnect and try again.")
@@ -47,7 +56,7 @@ export default function Account({connected,setName,prefs,setPrefs}){
  {!user?<><Button onClick={()=>activateKey(key)}>Sign in with key</Button><label className="field">Recovery code<input type="password" value={recovery} onChange={e=>setRecovery(e.target.value.trim())}/></label><Button variant="secondary" onClick={()=>socket.timeout(5000).emit("account",{action:"recover",handle,code:recovery},(err,r)=>err||!r?.key?note(r?.error||"Recovery failed."):activateKey(r.key))}>Recover account using handle</Button></>:<>
  <Button variant="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(key);note("Private key copied. Store it securely.")}catch{note("Select the key field and copy manually.")}}}>Copy my private key</Button>
  {google&&<Button variant="secondary" onClick={linkGoogle}>Link Google to this account</Button>}<div className="two-buttons"><Button variant="secondary" onClick={()=>sync("syncSave")}>Save device settings to account</Button><Button variant="secondary" onClick={()=>sync("syncLoad")}>Restore account settings</Button></div><Button variant="secondary" onClick={()=>request("backup")}>Generate one-time recovery code</Button>{recovery&&<label className="field">Save this recovery code privately<input readOnly value={recovery}/></label>}
- <strong>{user.games} online games · {user.wins} wins · Level {1+Math.floor(user.xp/200)}</strong>
+ <div className="two-buttons"><Button variant="secondary" onClick={()=>privacy("export")}>Export account data</Button><Button variant="ghost" onClick={()=>privacy("delete")}>Delete account</Button></div><strong>{user.games} online games · {user.wins} wins · Level {1+Math.floor(user.xp/200)}</strong>
  <progress style={{width:"100%",accentColor:"var(--accent)"}} max={7} value={user.claimed===user.day&&user.streak%7===0?7:user.streak%7} aria-label="Progress toward seventh-day reward"/>
  <small>{user.streak} consecutive days · 100 XP every seventh day · Resets at midnight UTC</small>
  <Button disabled={user.claimed===user.day} onClick={()=>request("claim")}>{user.claimed===user.day?"Daily reward claimed":"Claim daily reward"}</Button>

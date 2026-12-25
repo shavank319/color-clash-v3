@@ -1,48 +1,22 @@
-# Color Clash V100 — roadmap and scope
-V60 is the base. The existing V21–V60 report is retained as FEATURES-V21-V60.md. This is a single source release candidate, not a guaranteed production service. Prioritize testing and migration before deploying.
+# Color Clash V200 — combined V101–V200 release candidate
+Based on V100 (Git commit 5ebba88bf66aa7d6bb24c2cd39d8027ae2d6786f). Earlier feature details appear in FEATURES-V61-V100.md and FEATURES-V21-V60.md. Existing modes, original assets, normal 15-second timer, guest and key accounts, room codes, recovery, and the current Render URL remain.
 
-| Version | Implementation and limits |
-|---|---|
-| V61 | Regression tests across decks, bug fixes (spectator-to-seat, club chat namespace, port conflict), plus new UI and protocol tests. |
-| V62 | Existing key recovery plus optional Google linking to existing accounts; tested with mock provider. Actual OAuth credentials and consent needed. No automatic merging of two different accounts. |
-| V63 | SQLite migration, persistent disk environment setup, backup and isolated restore-check scripts. Cloud DB, scheduled backup job and offsite storage require operator provisioning. |
-| V64 | Existing server account progress, inventory, persisted equipped cosmetic; explicit save/restore for whitelisted settings. Local campaigns/replays/avatars remain device-local; no conflict-free automatic sync. |
-| V65 | Rating-matched queues, separate 2v2 ranking, unique rated identities, authoritative rules, request/room/queue/spectator limits. No full fraud, collusion or device-fingerprint detection. |
-| V66 | Private account match history, server-side public-event snapshots/replay, last 300 events, 30-day/2000-replay limit. No hidden hands, full-game video or deterministic full playback. |
-| V67 | Four-account scheduled single-elimination competition with two semifinals and final, server-confirmed wins and forfeits; weekly club standings. Brackets in memory; no large persistent bracket scheduling service. |
-| V68 | Existing WebRTC and room chat, club/global isolation and private friend messages. TURN configuration and cross-network voice quality need real testing. |
-| V69 | Existing installable PWA and improved Windows CMD launcher. No signed APK/MSIX/EXE or store publishing. |
-| V70 | Build, tests, security regression checks and release instructions; no independent audit or production deployment. |
-| V71 | Adaptive heuristic AI considers opponent hand counts and recent public discards; not trained ML or individual player modeling. |
-| V72 | Existing 30-second reconnect coverage plus opt-in permanent bot replacement in casual non-cup matches, no rewards for bot-assisted matches. |
-| V73 | Custom timer, starting hand, Classic attack stacking, draw count and one-card catch penalty. Not arbitrary user-authored rules. |
-| V74 | Original Pulse Arena mode with Pulse (extra turn) and Shield (clears stack). |
-| V75 | Ranked 2v2 quick queue and separate team rating. Casual team rooms still 4/6 players. |
-| V76 | Expanded nine-stage solo campaign and final AI boss challenge; no story cinematics or boss-only AI model. |
-| V77 | Existing daily/weekly missions, UTC rewards and monthly milestones. |
-| V78 | Pulse Arena and existing rotating challenges; no automatically expiring new event deck system. |
-| V79 | Four-step interactive tutorial with immediate legal-move feedback and Hindi option. |
-| V80 | Legal-action and conservation regression tests; no comprehensive human balance study. |
-| V81 | Existing card deal/flip effects, responsive animation polish; no new 3D shuffle simulation. |
-| V82 | Animated holographic skin, existing earned palettes and additional effects. |
-| V83 | Existing themed tables and responsive quality controls; no 3D interactive scene. |
-| V84 | Victory animation and corrected generic win text; existing confetti. No cinematic cutscenes. |
-| V85 | Holographic light sweep and existing arena backgrounds; no advanced lighting engine. |
-| V86 | Original procedural pulse, shield, mystery and wave sound effects; existing original adaptive music retained. |
-| V87 | Existing reaction overlays and quick reactions; no new character animation rigs. |
-| V88 | Local avatars/profile plus mode statistics, owned and equipped cosmetics, account replay history. |
-| V89 | English/Hindi tutorial and spoken announcements; no full translation of all UI text. |
-| V90 | Responsive layout, keyboard focus, motion preference support, tested mobile-sized UI. Real device and accessibility audit pending. |
-| V91 | Mutual-friend private messages, existing private room invitations. No party-wide persistent group inbox. |
-| V92 | Separate solo/team ranked ladders, season ratings and matchmaking. No advanced skill calibration. |
-| V93 | Existing monthly ranking, coin milestones, daily/weekly rewards. No automatic end-season payouts. |
-| V94 | Per-mode games, wins, win rate and replay timeline. |
-| V95 | Four-account competitions with virtual match rewards. No large global championship infrastructure. |
-| V96 | Administrator report, ban/unban, open report count, connection count, process memory and uptime. No external monitoring service. |
-| V97 | Friend-only messaging, block/report, account auth, separation of club/global channels and server validation. No automated moderation or full abuse review operation. |
-| V98 | Single-instance capacity limits, local load harness, safe isolated restore check. Distributed rooms, HA and disaster recovery automation still require infrastructure. |
-| V99 | Browser and automated compatibility checks; actual Android/iOS/Windows install and real network voice testing remain. |
-| V100 | Candidate integrated ZIP; no live deployment or store submission. |
+| Roadmap range | Included in V200 | Remaining / limitations |
+|---|---|---|
+| V101–110 gameplay | Secure random shuffle, local unfinished-match resume, regression tests, existing custom rules, adaptive AI, tutorial, mode-specific mechanics and Flip face visibility. | Balance and AI quality need human playtest; no new full campaign. |
+| V111–120 multiplayer | Password rooms hidden from listings, host waiting-room kick and transfer, text mute, existing code joins/spectators/reconnect, optional encrypted checkpoint after server restart. | Kick is not a ban. Recovery is single-server casual only; both original seats must return within 2 minutes. Tournaments, queue and ranked are not recovered. Party matchmaking and multi-region routing remain. |
+| V121–130 visuals | V100 board animations, card skins, reduced motion and responsive layouts preserved; new card symbols, subtle interaction treatment, three earned backs. | No new 3D engine, cinematic assets or fully custom animated avatars. |
+| V131–140 sound and voice | Original V100 tracks, sound effects and announcements, noise/echo constraints, opt-in WebRTC, push-to-talk release safety and per-player volume, data-saver sound fallback, quick reactions, TURN integration. | No new soundtrack, advanced voice activity indication or voice DSP; TURN must be provisioned; real devices must test audio. |
+| V141–150 accounts | Key and optional Google identity, recovery codes, friend and presence features, expanded account preference sync, privacy export/download and confirmed deletion. | Email verification/reset provider not connected; Google requires credentials; export is supported records, not every historical artifact. Backups, safety records and transient material may remain. |
+| V151–160 progression | Existing XP, daily/weekly/monthly missions, badges, free coins and earned shop; additional 30/50 monthly-win reward tiers and three card backs. | No real-money shop, paid pass or new premium currency; advanced farming/collusion detection requires work and testing. |
+| V161–170 competitive | Rating changes based on opponents, 5 placement games, monthly season leaderboard, region label, 4/8/16/32 single-elimination brackets, club ladder, existing public-state replays and statistics. | Brackets in memory, no independent regional/global federation, no guaranteed tournament persistence or 32-device human test. |
+| V171–180 infrastructure | SQLite WAL and busy timeout, existing backup/restore, optional AES-GCM checkpoints, per-socket and bounded room-password attempt limits, server-authoritative rules, moderation and diagnostics. | Persistent disk, protected encryption key and scheduled backup operator setup required. No managed database migration, distributed coordination, cluster failover, independent penetration test or production-scale load verification. |
+| V181–190 platform | Existing installable PWA and offline HTML, color symbols, reduced motion, opt-in data saver, lazy offline audio cache, selected English/Hindi tutorial/announcements. | Full Hindi translation, native Android/iOS/Windows packages, code signing, app store submission and broad physical device/accessibility testing remain. |
+| V191–200 release | Help and privacy information pages, signed-in bug reports with admin viewing, deployment and test instructions, automated build and local tests; release candidate. | Deploy to staging, configure retention and monitoring alerts, run closed beta, audit legal/privacy/accessibility/security and launch after approval. |
 
-## Privacy/operations
-Private friend messages are restricted by server authorization, not end-to-end encrypted. Retain up to 100 sent messages per sender and show only within 30 days; old rows are purged on subsequent sends. Public chat remains in memory. Replay content contains public actions, counts and names only. Configure a persistent disk and restricted backups; do not store secrets in Git. Real public operation still needs a privacy policy, abuse moderation process, removal requests and a retention/backup schedule.
+## Operating notes
+- Free earned coins only; no cash prizes. Existing ranks are retained, but Elo adjustments start using the new formula on new games; legacy rank records may not have a placement count.
+- Room passwords are optional and not embedded in links or QR codes. Host text mute is not microphone control. Recovery snapshots contain sensitive information, encrypted with ROOM_RECOVERY_KEY; protect the key and volume, never publish them. If key is wrong, existing snapshots cannot be decrypted and are discarded. 
+- Local resume is browser-local, one unfinished game per entered name. It does not synchronize game state to accounts. It starts a new turn clock.
+- Account deletion is irreversible for live DB data. Do not perform on a real account for testing. Keep a backup before migration. Review retention of backups, moderation records, logs and user-generated content separately. The help/privacy pages describe application behavior, not a legal compliance certification.
+- No changes to live deployment; use one reviewed cumulative PR. If V100 PR is still open, V200 includes its commit and replaces its proposed content when merged. Do not merge both independently.

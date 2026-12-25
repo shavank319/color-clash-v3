@@ -1,6 +1,6 @@
 const COLORS = ["red", "yellow", "green", "blue"];
 
-// Builds the full 108-card UNO deck. Each card is an object with a unique id.
+// Builds the existing Color Clash base deck. Each card is an object with a unique id.
 export function buildDeck() {
   const deck = [];
   let id = 0;
@@ -34,7 +34,8 @@ export function buildDeck() {
 export function shuffle(deck) {
   const shuffled = [...deck];
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const n=i+1;let j;
+    if(globalThis.crypto?.getRandomValues){const r=new Uint32Array(1),limit=Math.floor(0x100000000/n)*n;do{globalThis.crypto.getRandomValues(r)}while(r[0]>=limit);j=r[0]%n}else j=Math.floor(Math.random()*n);
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return shuffled;

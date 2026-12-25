@@ -20,7 +20,7 @@ Use the port Render supplies. For a single service leave VITE_SOCKET_URL unset a
 
 ## Release
 
-Merge the reviewed branch into main. If automatic deployment is off, use Manual Deploy and Deploy latest commit on the existing service. Wait for Live, then open https://color-clash-v3-online.onrender.com/health and check for OK. Verify V100 at the game URL in a private window. If an older installed app remains open, close all its tabs and reopen it. Do not clear local storage without saving your account key.
+Merge the reviewed branch into main. If automatic deployment is off, use Manual Deploy and Deploy latest commit on the existing service. Wait for Live, then open https://color-clash-v3-online.onrender.com/health and check for OK. Verify V200 at the game URL in a private window. If an older installed app remains open, close all its tabs and reopen it. Do not clear local storage without saving your account key.
 
 Invite a second player over HTTPS. Check the timer, play and draw, and use Chat and Voice call above the hand. Verify both microphones, mute, leave, reconnect, and rematch. Test on separate networks. Inspect each mode. To roll back, revert the merged pull request on GitHub and deploy the revert. Restore any previous Render settings if necessary. Code rollback does not restore stored data.
 
@@ -36,13 +36,23 @@ Invite a second player over HTTPS. Check the timer, play and draw, and use Chat 
 
 The branch is for review. Do not merge before backing up existing storage and testing on a staging service. Merging may trigger automatic deployment. The existing website is unchanged until you choose to deploy.
 
-## V100 rollout and restore
-Keep the same primary public URL https://color-clash-v3-online.onrender.com/online. V60 has been merged into main, so review the new V100 draft pull request based on that revision. Alternatively use source files from the new ZIP, excluding dist, generated offline pages, node_modules, credentials and databases. Check the Git diff before merging; Render may automatically deploy on main updates.
+## V200 rollout and restore
+Keep the same primary public URL https://color-clash-v3-online.onrender.com/online. V60 was the current main when checked; the cumulative V200 draft includes the unmerged V100 changes. Review only the cumulative PR rather than merging both independently. Alternatively use source files from the new ZIP, excluding dist, generated offline pages, node_modules, credentials and databases. Check the Git diff before merging; Render may automatically deploy on main updates.
 
-The V100 launcher is local-only and selects a free port, avoiding the V60 EADDRINUSE conflict. The Render service continues using npm start and the assigned PORT. Do not use npm run local on Render.
+The V200 launcher is local-only and selects a free port, avoiding the V60 EADDRINUSE conflict. The Render service continues using npm start and the assigned PORT. Do not use npm run local on Render.
 
 Back up `ACCOUNT_DB` and `SCORE_FILE` with the existing backup script. Test a restoration into a NEW directory:
 ```
 node scripts/restore-check.mjs path/to/backup path/to/new-restore-test
 ```
 Run this on a copy, never overwrite the running database. For a recurring backup, configure a host scheduler and encrypted offsite transfer with a private retention policy; this archive does not provision them. Keep a single instance until distributed room state is developed. Brackets are held in memory and expire after their scheduled time plus 24 hours; a server restart interrupts them. Schedule deployment outside active competitions.
+
+
+## V200 optional recovery and operations
+1. Back up the current account SQLite database and score JSON before changing versions. Keep the existing persistent paths; no destructive schema migration is required.
+2. For single-instance casual room restart recovery, generate a 32-byte key privately with the command in .env.example; set ROOM_RECOVERY_KEY as a Render secret and ACCOUNT_DB to a persistent volume path. Do not commit or rotate the key without a recovery plan.
+3. The recovery grace period is 2 minutes after server launch. Both original seats must reconnect with their current browser tickets. Ranked, bot-assisted, cup, bracket and quick games are excluded.
+4. Use one server instance; do not scale multiple workers or replicas until shared room routing and database coordination are implemented. SERVER_REGION is a display label, not actual matchmaking routing.
+5. Use scripts/backup.mjs with a new protected destination on a scheduler (e.g., nightly) and scripts/restore-check.mjs to verify a copy. Store backups off-host privately and configure retention; keep the encryption key separately. No scheduler or storage was provisioned by this update.
+6. Test Google sign-in with your credentials and WebRTC with separate networks and optional TURN. Privacy page requires operator review and retention policy. Account deletion is irreversible for live data.
+7. Test on a staging service first; do not merge until satisfied. Keep the same public URL and existing start command npm start. Native app signing, production monitoring/alerts and multi-region distribution are not included.

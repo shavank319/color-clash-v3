@@ -1,5 +1,5 @@
-# Color Clash V100 — release candidate
-A combined V61–V100 development cycle based on V60. Ten original Color Clash game modes, accounts, 15-second default timer, room creation and joins, Dimension Flip outward faces and unlimited hand size, chat and opt-in voice preserved.
+# Color Clash V200 — release candidate
+A combined V101–V200 development cycle based on V100. Ten original Color Clash game modes, accounts, 15-second default timer, room creation and joins, Dimension Flip outward faces and unlimited hand size, chat and opt-in voice preserved.
 
 ## Local setup
 Extract the whole ZIP to a new folder. Install Node.js 24 or 26. Double-click Start-Color-Clash.cmd on Windows. It installs dev dependencies, builds and selects an unused local port from 3012–3031. Open the URL printed in the terminal. It does not kill your existing server.
@@ -9,14 +9,17 @@ On other platforms: run npm ci --include=dev, npm run build, npm run local. Use 
 - Pulse Arena, adaptive AI, nine-stage solo campaign and interactive tutorial.
 - Custom rules (Classic stack, starting cards, timer, draw count, catch penalty) and optional continuation with bots in casual online rooms.
 - Authenticated ranked 2v2 and separate team leaderboard.
-- Scheduled four-player single-elimination bracket (both opponents must be connected and outside rooms), server-confirmed match result.
+- Scheduled 4/8/16/32-player single-elimination bracket (both opponents must be connected and outside rooms), server-confirmed match result.
 - Account-scoped server replay timeline and mode statistics.
 - Mutual-friend private messages; separate global and club chat.
 - Explicit device preference sync and synchronized equipped earned cosmetic. Optional Google account linking.
 - Holographic animated skin, original procedural action effects, Hindi tutorial and spoken announcements.
 - Backup and isolated restore check, moderation diagnostics and capacity limits.
 
+- Password-protected rooms, host controls, optional encrypted casual room recovery, local match resume.
+- Account export and confirmed deletion, push-to-talk and per-player volume, color symbols, data saver, free seasonal reward tiers, new earned skins, Elo placements and help/bug reporting.
+
 ## Verification and deployment
-Read FEATURES.md and TEST_RESULTS.txt before deployment. Existing earlier roadmap coverage in FEATURES-V21-V60.md. Read DEPLOY.md for the existing Render service. This archive does not deploy the live service. Review the V100 draft pull request and test on a staging checkout before merging.
+Read FEATURES.md and TEST_RESULTS.txt before deployment. Existing earlier roadmap coverage in FEATURES-V21-V60.md and FEATURES-V61-V100.md. Read DEPLOY.md for the existing Render service. This archive does not deploy the live service. Review the V200 draft pull request and test on a staging checkout before merging.
 
 The QR encoder in server/qr is vendored from qrcode-terminal with notices. Existing original music retained. No paid random rewards or real-money purchases.

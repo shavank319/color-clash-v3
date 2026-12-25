@@ -156,3 +156,6 @@ body{background:radial-gradient(ellipse at 64% -8%,#304d79 0,transparent 48%),ra
 @media(prefers-reduced-motion:reduce){:root[data-motion=on] .cc-card::after,:root[data-motion=on] .room-player,:root[data-motion=on] .victory-panel{animation:none!important}}
 .hub-panel .score-row{flex-wrap:wrap}.hub-panel .replay{min-width:0}.hub-panel .replay input{width:100%}
 .tutorial-top{display:flex;justify-content:center}.tutorial-cards{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}.tutorial-cards button{padding:4px;background:transparent;border:1px solid var(--line);border-radius:12px}.tutorial-cards button:focus-visible{outline:3px solid var(--accent)}.tutorial-cards button:disabled{opacity:.75}.tutorial-cards .cc-card,.tutorial-top .cc-card{width:70px;height:100px}
+.shop-swatch.nebula,:root[data-clubskin=Nebula] .cc-back{background:linear-gradient(145deg,#25113f,#873bb0,#144f92)}
+.shop-swatch.glacier,:root[data-clubskin=Glacier] .cc-back{background:linear-gradient(145deg,#183a64,#387a9b,#124953)}
+.shop-swatch.emberwave,:root[data-clubskin=Emberwave] .cc-back{background:linear-gradient(145deg,#792446,#b65632,#522d68)}

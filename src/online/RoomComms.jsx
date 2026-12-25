@@ -6,7 +6,7 @@ import "./RoomComms.css"
 
 export default function RoomComms({room,inMatch=false,target=null}){
   const code=room.code
-  const [volume,setVolume]=useState(1)
+  const [volume,setVolume]=useState(1),[ptt,setPtt]=useState(false),[levels,setLevels]=useState({})
   const [cool,lock]=useState(false)
   useEffect(()=>{if(cool){const t=setTimeout(()=>lock(false),1250);return ()=>clearTimeout(t)}},[cool])
   const [panel,setPanel]=useState(null)
@@ -30,6 +30,12 @@ export default function RoomComms({room,inMatch=false,target=null}){
     call.current=controller
     return ()=>{controller.dispose();call.current=null}
   },[code])
+  useEffect(()=>{
+    if(!ptt||!voice.joined)return
+    const stop=()=>call.current?.setMuted(true)
+    stop();window.addEventListener("blur",stop);document.addEventListener("visibilitychange",stop)
+    return ()=>{window.removeEventListener("blur",stop);document.removeEventListener("visibilitychange",stop)}
+  },[ptt,voice.joined])
   useEffect(()=>{
     function message(m){
       if(m.code!==code||hidden.includes(m.from))return
@@ -72,7 +78,7 @@ export default function RoomComms({room,inMatch=false,target=null}){
   const controls=<div className={inMatch?"comms playing":"comms waiting-room"} onKeyDown={e=>{if(e.key==="Escape")show(false)}}>
     <div className="comms-bar">
       <button type="button" aria-expanded={open&&!voiceOnly} onClick={toggle}>💬 {inMatch?"Chat":"Room chat"} {unread>0&&<b>{unread}</b>} {open&&!voiceOnly?"▴":"▾"}</button>
-      {voice.joined?<><button className={voice.muted?"":"mic-on"} onClick={()=>call.current.mute()}>{voice.muted?"Unmute":"Mic on · Mute"}</button>
+      {voice.joined?<>{ptt?<button className={voice.muted?"":"mic-on"} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);call.current.setMuted(false)}} onPointerUp={()=>call.current.setMuted(true)} onPointerCancel={()=>call.current.setMuted(true)} onLostPointerCapture={()=>call.current?.setMuted(true)} onBlur={()=>call.current?.setMuted(true)} onKeyDown={e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();call.current.setMuted(false)}}} onKeyUp={e=>{if(e.key===" "||e.key==="Enter")call.current.setMuted(true)}}>{voice.muted?"Hold to talk":"Talking…"}</button>:<button className={voice.muted?"":"mic-on"} onClick={()=>call.current.mute()}>{voice.muted?"Unmute":"Mic on · Mute"}</button>}<button onClick={()=>{setPtt(!ptt);call.current.setMuted(true)}}>{ptt?"PTT on":"Push to talk"}</button>
         <button className="hangup" onClick={()=>call.current.leave()}>Leave voice</button></>:<button onClick={()=>{if(voice.pending)call.current.leave();else if(inMatch){selectVoice(true);show(!open||!voiceTab)}else{show(true);count(0);if(open)document.getElementById("voice-join")?.focus()}}}>{voice.pending?"Cancel mic request":"🎙 Voice call ("+voice.people.length+")"}</button>}
     </div>
     {!open&&voice.warning&&<p role="alert">{voice.warning}</p>}
@@ -87,7 +93,7 @@ export default function RoomComms({room,inMatch=false,target=null}){
       {(!inMatch||voiceOnly||voice.joined)&&<div className="comms-members">{room.players.filter(p=>p.id!==socket.id).map(p=>{
         const member=voice.people.find(x=>x.id===p.id)
         return <div key={p.id}><span>{p.name} <small>{p.offline?"away":member?(member.muted?"muted":(voice.states[p.id]==="new"?"connecting":voice.states[p.id]||"in voice")):""}</small></span>
-        <button onClick={()=>ignore(p.id)}>{hidden.includes(p.id)?"Unhide":"Hide chat & mute"}</button></div>
+        {member&&voice.joined&&<label>Player volume<input aria-label={"Volume for "+p.name} type="range" min="0" max="1" step=".05" value={levels[p.id]??1} onChange={e=>{const n=Number(e.target.value);setLevels(x=>({...x,[p.id]:n}));call.current.peerVolume(p.id,n)}}/></label>}<button onClick={()=>ignore(p.id)}>{hidden.includes(p.id)?"Unhide":"Hide chat & mute"}</button></div>
       })}</div>}
       {(!voiceOnly||voice.joined)&&<>
       <div className="comms-log" role="log" ref={log}>

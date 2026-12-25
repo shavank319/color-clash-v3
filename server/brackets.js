@@ -1,17 +1,17 @@
 import {randomBytes} from 'node:crypto'
-// Four registered players, single elimination. No prizes with monetary value.
+// 4–32 registered players, single elimination. No prizes with monetary value.
 // Brackets expire in memory; matches remain authoritative on the game server.
 export function bracketManager(io,{available,launch,now=Date.now}){
  const events=new Map()
  const prune=()=>{for(const [code,b] of events)if(now()>b.expires)events.delete(code)}
- const view=b=>({code:b.code,owner:b.owner,mode:b.mode,starts:b.starts,entrants:b.entrants.slice(),matches:b.matches.map(({players,winner,started})=>({players,winner,started})),champion:b.champion})
+ const view=b=>({code:b.code,owner:b.owner,mode:b.mode,starts:b.starts,capacity:b.capacity,entrants:b.entrants.slice(),matches:b.matches.map(({players,winner,started,round})=>({players,winner,started,round})),champion:b.champion})
  const notify=b=>{for(const s of io.sockets.sockets.values())if(b.entrants.includes(s.data.handle))s.emit('bracketUpdate',view(b))}
  function finish(info,winner){
   const b=events.get(info?.code),m=b?.matches[info?.index]
   if(!m||m.winner||!m.started||!m.players.includes(winner))return
   m.winner=winner
-  if(info.index===2)b.champion=winner
-  else if(b.matches[0].winner&&b.matches[1].winner)b.matches[2].players=[b.matches[0].winner,b.matches[1].winner]
+  if(m.next==null)b.champion=winner
+  else {const parent=b.matches[m.next];parent.slots[m.slot]=winner;if(parent.slots.every(Boolean))parent.players=parent.slots.slice()}
   notify(b)
  }
  function install(socket){
@@ -27,20 +27,24 @@ export function bracketManager(io,{available,launch,now=Date.now}){
     const raw=Number(data.starts),starts=Number.isFinite(raw)?Math.max(now(),raw):now()
     if(starts>now()+7*86400000)return fail('Choose a time in the next seven days.')
     let code;do{code=randomBytes(3).toString('hex').toUpperCase()}while(events.has(code))
-    const b={code,owner:h,mode:['Classic','Dimension Flip','Chaos','Survival','Pulse Arena','Mystery Cards','Speed Clash','Hardcore','Battle Royale'].includes(data.mode)?data.mode:'Classic',starts,expires:starts+86400000,entrants:[h],matches:[],champion:null}
+    const b={code,owner:h,mode:['Classic','Dimension Flip','Chaos','Survival','Pulse Arena','Mystery Cards','Speed Clash','Hardcore','Battle Royale'].includes(data.mode)?data.mode:'Classic',starts,capacity:[4,8,16,32].includes(Number(data.capacity))?Number(data.capacity):4,expires:starts+86400000,entrants:[h],matches:[],champion:null}
     events.set(code,b);return ack({ok:true,event:view(b)})
    }
    const b=events.get(typeof data?.code==='string'?data.code.toUpperCase():'')
    if(!b)return fail('Competition not found or expired.')
    if(action==='join'){
-    if(b.matches.length||b.entrants.length>=4&&!b.entrants.includes(h))return fail('Competition full or started.')
+    if(b.matches.length||b.entrants.length>=b.capacity&&!b.entrants.includes(h))return fail('Competition full or started.')
     if(!b.entrants.includes(h))b.entrants.push(h)
     notify(b);return ack({ok:true,event:view(b)})
    }
    if(!b.entrants.includes(h))return fail('Join the competition first.')
    if(action==='start'){
-    if(h!==b.owner||b.entrants.length!==4||b.matches.length||now()<b.starts)return fail('Host can start with four registered entrants at the scheduled time.')
-    b.matches=[{players:b.entrants.slice(0,2),winner:null,started:false},{players:b.entrants.slice(2,4),winner:null,started:false},{players:[],winner:null,started:false}]
+    if(h!==b.owner||b.entrants.length!==b.capacity||b.matches.length||now()<b.starts)return fail('Host can start when all registered slots are filled and the scheduled time has arrived.')
+    let offset=0
+    for(let count=b.capacity/2,round=1;count>=1;count/=2,round++){
+     for(let i=0;i<count;i++)b.matches.push({players:round===1?b.entrants.slice(i*2,i*2+2):[],slots:[null,null],winner:null,started:false,round,next:count>1?offset+count+Math.floor(i/2):null,slot:i%2})
+     offset+=count
+    }
    }
    if(action==='play'){
     const idx=b.matches.findIndex(m=>m.players.includes(h)&&!m.winner&&!m.started)

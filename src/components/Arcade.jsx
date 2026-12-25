@@ -1,4 +1,6 @@
-import {profile} from "../game/profile";
+import FlipTable from "./FlipTable";
+import {info} from "../game/modes";
+import {readProfile as profile} from "../game/profile";
 import {DeviceSettings,useCardDrag} from "./Mobile";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -14,7 +16,7 @@ export function Brand({ compact = false }) {
 export function Header({ right, onSettings, onRules, player, connection, audioEnabled, onAudioToggle }) {
   return <header className="app-header"><Brand compact/><div className="header-right">
     {connection && <span className={`connection-chip ${connection === "Connected" ? "online" : ""}`}><i/>{connection}</span>}
-    {player && <span className="profile-chip"><span className="profile-avatar">{player.slice(0,1).toUpperCase()}</span><span>{player}</span></span>}
+    {player && <span className="profile-chip"><span className={profile(player).frame?"profile-avatar champion":"profile-avatar"}>{localStorage.getItem("ccAvatar")||player.slice(0,1).toUpperCase()}</span><span>{player}</span></span>}
     {right}
     {onAudioToggle && <button className={`icon-button audio-toggle ${audioEnabled?"":"muted"}`} onClick={onAudioToggle} aria-pressed={!audioEnabled} aria-label={audioEnabled?"Mute sound effects":"Unmute sound effects"} title={audioEnabled?"Mute effects":"Unmute effects"}><span aria-hidden="true">{audioEnabled?"♫":"♪"}</span></button>}
     <button className="icon-button" onClick={onRules} title="How to play" aria-label="How to play">?</button>
@@ -36,13 +38,13 @@ export function Modal({ title, children, onClose }) {
 
 export function Rules({ onClose }) {
   return <Modal title="How to play" onClose={onClose}>
-    <div className="rules-list">
-      <p>Be the first player to empty your hand. Play a card that matches the current color, number or action.</p>
+    <div className="rules-list">{Object.entries(info).map(([k,v])=><div key={k}><b>{k}</b><span>{v}</span></div>)}<div><b>Attack rules</b><span>In Chaos and Survival, +4 can be played freely. Counter an attack with any draw card, regardless of color. Timeouts collect the entire stack. A final card wins before a swap.</span></div>
+      <p>Empty your hand to win, except in Survival where only the last remaining player wins. Play a card that matches the current color, number or action.</p>
       <div><b>Touch controls</b><span>Tap a glowing card or drag it onto the center of the table. Swipe sideways to browse your hand. In landscape, swipe along the bottom of the hand to scroll.</span></div>
-      <div><b>15 seconds</b><span>Each turn has 15 seconds. If time runs out, you automatically draw a card and pass. In pass-and-play, the countdown starts when you reveal your hand.</span></div>
+      <div><b>15 seconds</b><span>Classic uses 15 seconds. Blitz uses 5. If time runs out, you automatically draw a card and pass. In pass-and-play, the countdown starts when you reveal your hand.</span></div>
       <div><b>Draw</b><span>Take one card if you need to. Drawing ends your turn.</span></div>
       <div><b>Skip / Reverse</b><span>Skip the next player or switch direction. Reverse acts like Skip with two players.</span></div>
-      <div><b>+2 / +4</b><span>The next player draws cards and is skipped. Draw Four requires no card of the active color in your hand.</span></div>
+      <div><b>Classic +2 / +4</b><span>The next player draws cards and is skipped. Draw Four requires no card of the active color in your hand.</span></div>
       <div><b>Wild</b><span>Choose any color for the next turn.</span></div>
       <div><b>UNO!</b><span>Call when you have two cards before playing one, or while the missed-UNO window is active. Opponents can catch you for two cards before the next move.</span></div>
     </div>
@@ -55,10 +57,10 @@ export function Settings({ prefs, setPrefs, onClose, sound }) {
     <label className="setting-row"><span><b>Sound effects</b><small>Original card, timer and match sounds</small></span><input type="checkbox" checked={prefs.sound} onChange={e=>setPrefs(p=>({...p,sound:e.target.checked}))}/></label>
     <label className="setting-row volume-row"><span><b>Effects volume</b><small>{Math.round(prefs.sfxVolume*100)}%</small></span><input type="range" min="0" max="1" step=".05" value={prefs.sfxVolume} onChange={e=>setPrefs(p=>({...p,sfxVolume:Number(e.target.value)}))} disabled={!prefs.sound}/></label>
     <Button variant="secondary" className="btn-wide sound-preview" onClick={()=>sound?.("wild")} disabled={!prefs.sound||prefs.sfxVolume===0}>Preview sound</Button>
-    <label className="setting-row"><span><b>Background music</b><small>Original ambient synth loop</small></span><input type="checkbox" checked={prefs.music} onChange={e=>setPrefs(p=>({...p,music:e.target.checked}))}/></label>
+    <label className="setting-row"><span><b>Background music</b><small>Changes with the selected deck</small></span><input type="checkbox" checked={prefs.music} onChange={e=>setPrefs(p=>({...p,music:e.target.checked}))}/></label>
     <label className="setting-row volume-row"><span><b>Music volume</b><small>{Math.round(prefs.musicVolume*100)}%</small></span><input type="range" min="0" max="1" step=".05" value={prefs.musicVolume} onChange={e=>setPrefs(p=>({...p,musicVolume:Number(e.target.value)}))} disabled={!prefs.music}/></label>
     <label className="setting-row"><span><b>Animations</b><small>Card effects and victory celebration</small></span><input type="checkbox" checked={prefs.motion} onChange={e=>setPrefs(p=>({...p,motion:e.target.checked}))}/></label>
-    <label className="setting-row"><span><b>Table theme</b><small>Choose your arena</small></span><select value={prefs.theme} onChange={e=>setPrefs(p=>({...p,theme:e.target.value}))}><option value="midnight">Midnight</option><option value="emerald">Emerald</option><option value="violet">Violet</option>{xp>=200&&<option value="sunset">Sunset</option>}</select></label>
+    <label className="setting-row"><span><b>Table theme</b><small>Choose your arena</small></span><select value={prefs.theme} onChange={e=>setPrefs(p=>({...p,theme:e.target.value}))}><option value="midnight">Midnight</option><option value="emerald">Emerald</option><option value="violet">Violet</option>{["Neon","Galaxy","Lava","Frost","Royal","Cyber","Ocean"].map(x=><option key={x}>{x}</option>)}{xp>=200&&<option value="sunset">Sunset</option>}</select></label>
     {xp>=400&&<label className="setting-row">Gold card backs<input type="checkbox" checked={!!prefs.gold} onChange={e=>setPrefs(p=>({...p,gold:e.target.checked}))}/></label>}
     <DeviceSettings prefs={prefs} setPrefs={setPrefs}/>
     <Button className="btn-wide" onClick={onClose}>Done</Button>
@@ -81,10 +83,10 @@ export function HeroCards() {
 export function ScoreList({ scores, loading, error }) {
   return <div className="score-list">{loading ? <p role="status">Loading scores…</p> : error ? <p role="alert">{error}</p> : scores?.length ? scores.map((entry,i)=><div className="score-row" key={entry.name}><span className="score-rank">{i+1}</span><b>{entry.name}</b><span>{entry.rating!=null?entry.rating+" pts":entry.wins+(entry.wins===1?" win":" wins")}</span></div>) : <p>No completed matches yet.</p>}</div>;
 }
-export function PlayerSeat({ name, count, active, bot, you, index, effect }) {
+export function PlayerSeat({ limit, name, count, active, bot, you, index, effect }) {
   return <div data-seat={index} className={`seat ${active ? "active" : ""} ${effect?"seat-effect":""}`} aria-label={`${name}, ${count} cards${active?", current turn":""}`}>
     <div className="seat-avatar">{bot ? "AI" : name?.slice(0,1).toUpperCase() || "?"}</div>
-    <div className="seat-info"><span className="seat-name">{name}{you ? " (you)" : ""}</span><span className="seat-count"><b>{count}</b> {count===1?"card":"cards"}{count===1 && <span className="uno-label"> · UNO!</span>}</span></div>
+    <div className="seat-info"><span className="seat-name">{name}{you ? " (you)" : ""}</span><span className="seat-count"><b>{count}</b> {count===1?"card":"cards"}{count===1 && <span className="uno-label"> · UNO!</span>}</span>{limit>0&&count>0&&<meter className="danger-meter" min={0} max={limit} value={count} low={limit*.5} high={limit*.8} optimum={1} aria-label={"Knockout at "+limit}/>}</div>
     {effect && <span key={effect.id} className={`seat-callout effect-${effect.kind}`} aria-hidden="true">{effect.label}</span>}
   </div>;
 }
@@ -96,20 +98,22 @@ function WildPicker({ onChoose, onCancel }) {
   </Modal>;
 }
 
-function Hand({ hand, top, currentColor, canInteract, onCard, selected, onChoose, onCancel, onDraw, canCall, canCatch, onCall, onCatch, heading, waiting }) {
+function Hand({ commsRef, rules, hand, top, currentColor, canInteract, onCard, selected, onChoose, onCancel, onDraw, canCall, canCatch, onCall, onCatch, heading, waiting }) {
   const dragHandlers=useCardDrag(onCard,canInteract,top,hand);
   const [sort, setSort] = useState("dealt");
   const sorted = sort === "color" ? [...hand].sort((a,b)=>[...colors,"black"].indexOf(a.color)-[...colors,"black"].indexOf(b.color) || String(a.value).localeCompare(String(b.value),undefined,{numeric:true})) : hand;
-  const legalCount = canInteract ? hand.filter(c=>canPlay(c,hand,top,currentColor)).length : 0;
+  const legalCount = canInteract ? hand.filter(c=>canPlay(c,hand,top,currentColor,rules)).length : 0;
   return <section className="hand-panel">
+    {commsRef && <div className="match-talk" ref={commsRef} role="group" aria-label="In-game communication"/>}
     <div className="hand-heading"><div><h3>{heading}</h3><p>{waiting ? waiting : canInteract ? `${hand.length} cards · ${legalCount} playable` : `${hand.length} cards · Waiting`}</p></div>
       {hand.length > 1 && <label className="sort-control">Sort <select aria-label="Sort cards" value={sort} onChange={e=>setSort(e.target.value)}><option value="dealt">Dealt order</option><option value="color">Color</option></select></label>}
     </div>
+
     {hand.length > 0 ? <div className="hand-cards" aria-label="Cards in hand">{sorted.map((card,index)=>{
-      const legal=canInteract && canPlay(card,hand,top,currentColor);
-      return <button type="button" className={`card-control ${legal?"playable":"unplayable"} ${selected===card.id?"selected":""}`} key={card.id} style={{"--deal-delay":`${Math.min(index,8)*20}ms`}} {...dragHandlers(card,legal)} aria-label={describeCard(card)} aria-disabled={!legal}><Card color={card.color} value={card.value}/>{legal && <span className="legal-glow"/>}</button>;
+      const legal=canInteract && canPlay(card,hand,top,currentColor,rules);
+      return <button type="button" className={`card-control ${legal?"playable":"unplayable"} ${selected===card.id?"selected":""}`} key={card.id} style={{"--deal-delay":`${Math.min(index,8)*20}ms`}} {...dragHandlers(card,legal)} aria-label={describeCard(card)+(card.back?", reverse face "+describeCard(card.back):"")} aria-disabled={!legal}><Card color={card.color} value={card.value}/>{card.back&&<span className={"inner-back mini-"+card.back.color} title={describeCard(card.back)}>{rules.dark?"☀":"☾"} {card.back.value}</span>}{legal && <span className="legal-glow"/>}</button>;
     })}</div> : <div className="waiting-panel"><span className="thinking-dots"><i/><i/><i/></span>{waiting || "Waiting for next turn"}</div>}
-    <div className="game-actions"><Button onClick={onDraw} disabled={!canInteract}>＋ Draw a card</Button>
+    <div className="game-actions"><Button onClick={onDraw} disabled={!canInteract}>{rules.debt?"Take "+rules.debt+" cards":"＋ Draw a card"}</Button>
       <Button variant="danger" onClick={onCall} disabled={!canCall}>UNO!</Button>
       {canCatch && <Button variant="secondary" onClick={onCatch}>Catch UNO</Button>}
     </div>
@@ -143,8 +147,8 @@ export function TurnClock({ duration=TURN_DURATION_MS, deadline, clockOffset = 0
   </div>;
 }
 
-const actionLabels={skip:"SKIP",reverse:"REVERSE",draw2:"+2",wild4:"+4",wild:"WILD COLOR",uno:"UNO!",catch:"UNO CAUGHT",timeout:"TIME UP",start:"GAME ON"};
-const actionIcons={skip:"⊘",reverse:"⇄",draw2:"+2",wild4:"+4",wild:"✦",uno:"!",catch:"!",timeout:"⌛",start:"✦"};
+const actionLabels={wave:"ALL RIVALS +4",surge:"SURGE",flip:"FLIP",eclipse:"PLAY AGAIN",shadow:"SHADOW",swap:"SWAP",blast:"BLAST",nova:"NOVA",skip:"SKIP",reverse:"REVERSE",draw2:"+2",wild4:"+4",wild:"WILD COLOR",uno:"UNO!",catch:"UNO CAUGHT",timeout:"TIME UP",start:"GAME ON"};
+const actionIcons={wave:"⚡",surge:"+3",flip:"↻",eclipse:"☾",shadow:"+3",swap:"⇆",blast:"+5",nova:"+8",skip:"⊘",reverse:"⇄",draw2:"+2",wild4:"+4",wild:"✦",uno:"!",catch:"!",timeout:"⌛",start:"✦"};
 function actionEffect(event,index) {
   if(!event)return null;
   if(event.target===index&&event.amount>0)return {...event,label:`+${event.amount}`};
@@ -206,7 +210,7 @@ function useCardFlights(root, event, seat, motion) {
   },[root,event,seat,motion]);
   return {remember,flights};
 }
-export function GameBoard({ duration, replayLabel, event, motion=true, deadline, clockOffset, names, counts, bots, current, seat, winner, top, currentColor, drawCount, direction, status, notice, lastAction, history, hand, canInteract, onCard, onDraw, canCall, onCall, canCatch, onCatch, selected, onChoose, onCancel, onReplay, onExit, heading, waiting, waitingReplay, isYouWinner=false }) {
+export function GameBoard({ commsRef, rules={}, duration, replayLabel, event, motion=true, deadline, clockOffset, names, counts, bots, current, seat, winner, top, currentColor, drawCount, direction, status, notice, lastAction, history, hand, canInteract, onCard, onDraw, canCall, onCall, canCatch, onCatch, selected, onChoose, onCancel, onReplay, onExit, heading, waiting, waitingReplay, isYouWinner=false }) {
   const over = winner !== null;
   const root=useRef(null);
   useEffect(()=>{
@@ -218,18 +222,25 @@ export function GameBoard({ duration, replayLabel, event, motion=true, deadline,
     row.scrollBy({left:target.left-bounds.left+(target.width-bounds.width)/2,behavior:motion&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"instant"});
   },[current,motion,over]);
   const {remember,flights}=useCardFlights(root,event,seat,motion);
-  return <div className="game-grid" ref={root}>
+  return <div className="game-grid" data-dark={!!rules.dark} data-mode={rules.mode} ref={root}>
     <main className="board-main">
+      {rules.limit>0&&<div className="battle-line">
+        <b>{rules.mode==="Chaos"?"⚡ Stack "+(rules.debt||0):"♜ "+(counts.length-rules.out.length)+" / "+counts.length+" alive"}</b>
+        <span>{rules.mode==="Chaos"?"Chain attacks or take the stack":"Empty hand → +4 to all rivals"}</span>
+      </div>}
+      <div className="rulebar" role="status">{rules.mode||"Classic"} {rules.mode==="Dimension Flip"&&(rules.dark?" · ☾ Shadow":" · ☀ Light")} {rules.limit>0&&" · Out at "+rules.limit}
+      {rules.debt>0&&<strong>{rules.mode==="Chaos"&&!rules.usedCounter?.includes(current)?"Reverse, stack or draw ":"Stack or draw "}{rules.debt}</strong>}{rules.out?.includes(seat)&&" · Eliminated · Watching"}</div>
       <div className={`turn-banner ${canInteract && !over ? "your-turn" : ""}`}>
         <div><span className="turn-indicator"/><h2>{status}</h2></div>
         {!over && <TurnClock duration={duration} deadline={deadline} clockOffset={clockOffset}/>}
         <p>{lastAction}</p>
       </div>
       {notice && <div className="notice" role="status">{notice}</div>}
-      <Table landing={flights.some(f=>!!f.card)} effect={motion&&event? <ActionBurst key={event.id} event={event}/>:null} discard={top} currentColor={currentColor} drawCount={drawCount} direction={direction} onDraw={onDraw} canDraw={canInteract && !over}>
-        {names.map((n,i)=><PlayerSeat key={i} index={i} effect={motion?actionEffect(event,i):null} name={n} count={counts[i]} active={!over && i===current} bot={bots?.[i]} you={seat===i}/>)}
+      {rules.mode==="Dimension Flip"&&!over&&seat>=0&&seat!=null&&<FlipTable rules={rules} names={names} seat={seat} hand={hand} top={top} currentColor={currentColor} current={current} direction={direction} canInteract={canInteract}/>}
+      <Table key={String(rules.dark)} landing={flights.some(f=>!!f.card)} effect={motion&&event? <ActionBurst key={event.id} event={event}/>:null} discard={top} currentColor={currentColor} drawCount={drawCount} direction={direction} onDraw={onDraw} canDraw={canInteract && !over}>
+        {names.map((n,i)=><PlayerSeat limit={rules.limit} key={i} index={i} effect={motion?actionEffect(event,i):null} name={rules.out?.includes(i)?"OUT · "+n:n} count={counts[i]} active={!over && i===current} bot={bots?.[i]} you={seat===i}/>)}
       </Table>
-      {over ? <Victory replayLabel={replayLabel} winner={names[winner]} names={names} counts={counts} isYou={isYouWinner} onReplay={onReplay} onExit={onExit} waitingReplay={waitingReplay}/> : <Hand hand={hand} top={top} currentColor={currentColor} canInteract={canInteract} onCard={(card,element)=>{if(canInteract&&canPlay(card,hand,top,currentColor))remember(card,element);onCard(card)}} selected={selected} onChoose={onChoose} onCancel={onCancel} onDraw={onDraw} canCall={canCall} onCall={onCall} canCatch={canCatch} onCatch={onCatch} heading={heading} waiting={waiting}/>}
+      {over ? <Victory replayLabel={replayLabel} winner={names[winner]} names={names} counts={counts} isYou={isYouWinner} onReplay={onReplay} onExit={onExit} waitingReplay={waitingReplay}/> : <Hand commsRef={commsRef} rules={rules} hand={hand} top={top} currentColor={currentColor} canInteract={canInteract} onCard={(card,element)=>{if(canInteract&&canPlay(card,hand,top,currentColor,rules))remember(card,element);onCard(card)}} selected={selected} onChoose={onChoose} onCancel={onCancel} onDraw={onDraw} canCall={canCall} onCall={onCall} canCatch={canCatch} onCatch={onCatch} heading={heading} waiting={waiting}/>}
     </main>
     <aside className="activity-panel"><div className="section-head"><h3>Match activity</h3><span className="live-dot">LIVE</span></div>
       <ul className="activity-list">{(history?.length ? history : [lastAction]).filter(Boolean).map((line,i)=><li key={i} className={i===0?"latest":""}><span className="activity-dot"/><span>{line}</span></li>)}</ul>

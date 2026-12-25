@@ -1,6 +1,1 @@
-Color Clash 3.0
-27 Node tests passed including guest XP and streaks, custom deals, ranked pairing, forfeit scoring, reaction limits, reconnection, spectator privacy, turn timers, a completed two-player game and rematch voting.
-React render checks and Vite build passed. The large bundle warning remains.
-Chromium browser checks at 390x844 covered profile opening, Practice, Teams, Blitz, Custom, Tournament setup, three browser sessions, a spectator without a hand, refresh recovery, emoji and ranked pairing.
-npm audit fix reported zero known vulnerabilities at the time of the update. This does not constitute a full security audit.
-The .cmd launcher was prepared on Linux. Windows execution, physical phones, Firebase permissions, public hosting and internet load testing remain unverified.
+V11.2 • 44 tests passed on the release source with available dependencies. Live calls and Render deployment require verification.

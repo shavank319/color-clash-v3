@@ -12,15 +12,46 @@ try{
  const {GameBoard,TurnClock,Settings}=await vite.ssrLoadModule("/src/components/Arcade.jsx");
  const {createGame}=await vite.ssrLoadModule("/src/game/engine.js");
  const guest=renderToStaticMarkup(React.createElement(App));
- assert.match(guest,/Enter Color Clash/);
+ assert.match(guest,/Start a Chat &amp; Voice room/);assert.match(guest,/Enter Color Clash/);assert.doesNotMatch(guest,/Choose your mode|Choose rules/);
+ location.protocol="file:"
+ for(const initialMode of ["Dimension Flip","Chaos","Survival"]){
+  const direct=renderToStaticMarkup(React.createElement(App,{initialMode,initialCount:3}))
+  assert.ok(direct.includes("Play "+initialMode+" →"))
+  assert.ok(!direct.includes("Create online room"));assert.match(direct,/Open multiplayer/);assert.match(direct,/Start-Color-Clash.cmd/)
+ }
+ location.protocol="http:"
  storage.set("guestName","Test");
- const menu=renderToStaticMarkup(React.createElement(App));
+ const setup=renderToStaticMarkup(React.createElement(App));
+ assert.match(setup,/Start chat room/);assert.match(setup,/Number of players/);assert.doesNotMatch(setup,/Choose your mode|Start solo match/);
+ for(let initialCount=2;initialCount<=10;initialCount++){
+   const html=renderToStaticMarkup(React.createElement(App,{initialCount}));
+   assert.ok(html.indexOf("Choose your mode")>html.indexOf("Number of players"))
+   assert.equal((html.match(/Choose your mode/g)||[]).length,1)
+   assert.equal((html.match(/aria-label="Player [0-9]+ type"/g)||[]).length,initialCount)
+   for(const m of ["Classic","Dimension Flip","Chaos","Survival"])assert.ok(html.includes("<strong>"+m+"</strong>"))
+ }
+ const menu=renderToStaticMarkup(React.createElement(App,{initialCount:3}));
  assert.match(menu,/Start solo match/);assert.match(menu,/Create online room/);assert.match(menu,/Player 1 type/);
  const game=createGame(10);
  const noop=()=>{};
  const props={deadline:Date.now()+15000,names:game.hands.map((_,i)=>`Player ${i+1}`),counts:game.hands.map(h=>h.length),bots:[],current:game.currentPlayer,seat:game.currentPlayer,winner:null,top:game.discardPile.at(-1),currentColor:game.currentColor,drawCount:game.drawPile.length,direction:game.direction,status:"Your turn",lastAction:game.lastAction,history:[game.lastAction],hand:game.hands[game.currentPlayer],canInteract:true,onCard:noop,onDraw:noop,canCall:false,onCall:noop,canCatch:false,onCatch:noop,selected:null,onChoose:noop,onCancel:noop,onReplay:noop,onExit:noop,heading:"Your hand"};
  const board=renderToStaticMarkup(React.createElement(GameBoard,props));
  assert.equal((board.match(/class="seat /g)||[]).length,10);assert.match(board,/Draw a card/);assert.match(board,/Match activity/);assert.match(board,/15 seconds left this turn/);
+ for(const mode of ["Classic","Dimension Flip","Chaos","Survival"]){
+   assert.ok(menu.includes(mode))
+   const g=createGame(3,7,mode)
+   const html=renderToStaticMarkup(React.createElement(GameBoard,{...props,rules:g,names:props.names.slice(0,3),counts:g.hands.map(h=>h.length),seat:g.currentPlayer,current:g.currentPlayer,canInteract:true,hand:g.hands[g.currentPlayer],top:g.discardPile.at(-1),currentColor:g.currentColor}))
+   assert.ok(html.includes(mode))
+   if(mode==="Dimension Flip"){
+     assert.equal((html.match(/class="reverse-face /g)||[]).length,14)
+     assert.equal((html.match(/class="inner-back /g)||[]).length,7)
+     assert.ok(html.includes("Outlined cards match"))
+     assert.ok(html.includes("Shadow · Opponents"))
+   }else assert.ok(!html.includes("reverse-player"))
+ }
+ const big=createGame(10,9,"Dimension Flip")
+ const large=renderToStaticMarkup(React.createElement(GameBoard,{...props,rules:big,seat:0,current:0,canInteract:true,hand:big.hands[0],top:big.discardPile.at(-1),currentColor:big.currentColor}))
+ assert.equal((large.match(/class="reverse-face /g)||[]).length,81)
  const warning=renderToStaticMarkup(React.createElement(TurnClock,{deadline:Date.now()+4500}));
  assert.match(warning,/clock-danger/);assert.match(warning,/5 seconds left this turn/);
  const settings=renderToStaticMarkup(React.createElement(Settings,{prefs:{sound:true,sfxVolume:.65,music:false,musicVolume:.24,motion:true,theme:"midnight"},setPrefs:noop,onClose:noop,sound:noop}));
@@ -33,6 +64,15 @@ try{
  const win=renderToStaticMarkup(React.createElement(GameBoard,{...props,winner:0,hand:[],counts:[0,...props.counts.slice(1)],isYouWinner:true}));
  assert.match(win,/You win!/);assert.match(win,/Play again/);assert.doesNotMatch(win,/role="timer"/);
  const online=(await vite.ssrLoadModule("/src/online/OnlineLobby.jsx")).default;
+ const Comms=(await vite.ssrLoadModule("/src/online/RoomComms.jsx")).default;
+ const room={code:"TEST",players:[]}
+ const panel=renderToStaticMarkup(React.createElement(Comms,{room}))
+ assert.match(panel,/Message players/);assert.match(panel,/Join voice call/);assert.match(panel,/Room chat/)
+ const bar=renderToStaticMarkup(React.createElement(Comms,{room,inMatch:true}))
+ assert.match(bar,/Chat/);assert.match(bar,/Voice call/);assert.doesNotMatch(bar,/Message players/)
+ const table=renderToStaticMarkup(React.createElement(GameBoard,{...props,commsRef:()=>{}}))
+ assert.match(table,/hand-panel"><div class="match-talk".*Cards in hand/s)
+ assert.doesNotMatch(board,/match-talk/)
  const lobby=renderToStaticMarkup(React.createElement(online));
  assert.match(lobby,/Create room/);assert.match(lobby,/Join room/);
  console.log("PASS: guest entry, menu, ten-seat board, hand actions, turn clock, warning color, audio settings, action burst, reduced-motion, victory panel, online lobby render.");

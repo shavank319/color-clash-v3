@@ -1,21 +1,37 @@
-# Color Clash 3.0
+# Color Clash V11.2
 
-## Windows
-Extract the whole ZIP to a writable folder. Double-click Start-Color-Clash.cmd. The first run needs Node.js 24 or newer, npm and internet access. It installs dependencies, builds the game and starts both parts at http://localhost:3001. Keep the console open. Ctrl+C stops the game. Close older servers on 3001 before starting. If the browser does not open, enter the address manually.
+Start with START-HERE.md. This is a separate development build based on the Render-ready Color Clash V3. No live service or repository was changed.
 
-For other systems run npm ci and then npm run play from the extracted folder. For development run npm run dev and npm run server in separate terminals. To test run npm test, npm run test:ui and npm run lint.
+## Changes in order
 
-## Play
-Classic keeps the 15-second limit. Blitz uses 10 seconds. Custom lets you choose 5, 7 or 9 cards and 10, 15, 30 or 60 seconds. Practice has no time limit. Teams uses alternating seats A/B/A/B, with the first empty hand winning for their team. AI players use the ordinary strategy. Tournament continues with Next round until a player wins twice. These variants are local. Online uses Classic.
+- V4. Classic retains the existing color and symbol matching game. Dimension Flip turns all hands and both piles over. Shadow brings +3 and Eclipse, which gives an extra turn. Chaos allows any draw attack on a stack, a one-time Reverse counter per seat, +5, +8 and exchanges with the next seat. Collect at 18 and you're out. Survival uses +2, +3 and +4 attacks. At 12 cards you are eliminated. Clearing your hand sends +4 to all rivals and refills yours to three. Only the last player wins. The three variants guarantee a matching opening move for seat one. Playing a final card wins before a swap. Timed out players take the stack.
+- V5. New four-deck selector, collapsing player settings, adaptive colors, animated flips and attack effects. Original local play, pass-and-play, AI showdown, Practice, Tournament and Custom remain. Blitz lasts five seconds. Teams supports alternating seats at 2v2, 3v3 or 4v4. Either teammate finishing wins for the team. AI styles are heuristics.
+- V6. Three original instrumental loops and three short effects for flipping, impacts and countdown. Music starts disabled. Light, shadow and attacks change the sound. The existing short V3 effects remain. Seven additional table palettes are available.
+- V7. The four main decks work in online rooms and separate matchmaking queues. In the online lobby, custom rooms allow 5, 7 or 9 starting cards and optional timers. Quick and ranked use 15 seconds. Rooms are unlisted by default. Anyone with a code can join or watch. QR and WhatsApp invitations, preset chat and readiness toggles supplement host start, spectator privacy and rematch voting. Players start ready. A missing player gets 30 seconds to return. In casual play a bot covers after 3.5 seconds on that seat. After the grace period the match stops. Ranked disconnects can forfeit. A server restart clears rooms.
+- V8. Optional SQLite accounts use a private access key stored locally, hashed on the server. Use HTTPS. Copy the key and keep it safe. There is no email recovery, key rotation or session revocation. A guest nickname is not verified identity. Friends become mutual after acceptance. Refresh to see requests. Send room invites separately. Browser avatars and local replays stay on this device.
+- V9. Ranked duels start at 1000 and move 16 points. Guest rankings use a browser identity. Registered players have server-side online XP, wins and a daily 20 XP claim. Local profile XP is separate and includes solo play, achievements, streaks, 3-win daily and 10-win monthly rewards, frames and cosmetic unlocks. Replays contain the last 100 public events in up to 12 games, without hidden hands. Local rankings now use browser storage. Earlier Firebase leaderboards are not imported.
+- V10. Removed unused Firebase client from this build. Precached audio and assets for offline local play after an initial successful online load. Added engine, server and markup tests. See TEST_RESULTS.txt.
 
-Choose Quick match & ranked to enter a casual or ranked two-player queue. Two players must choose the same queue. Private rooms accept 2–10 players. Copy the invitation link to share. Guests without a saved name enter one and click Join room. Anyone with the private room code can watch public cards and counts. Reactions are limited to one per 1.2 seconds. All players vote to rematch. A lost connection reserves the player's seat for 30 seconds in the same tab. The clock continues. Leaving explicitly or exceeding that window ends the match. Ranked forfeits count as losses. A server restart ends all rooms.
+- V11.2. Player-only text chat, unread counts, per-player hiding, opt-in voice calls, mute and leave controls, direct voice signaling and optional TURN. Static JS and CSS files are precompressed at build time. The server negotiates gzip, and retains plain files for clients that need them. Audio effects reuse player instances. The game avoids parsing the same profile history repeatedly and suppresses move logging unless DEBUG_GAME=1.
 
-## Profile and privacy
-Solo and online finishes earn 60 XP for wins and 15 for losses. Browser storage holds 12 recent results per name, achievements and levels (200 XP each). Level 2 unlocks Sunset and level 3 gold card backs in Settings. Ranked points start at 1,000 and change by 16 per win or loss. They use a browser-generated identity. Clearing browser storage loses access. These are casual guest profiles with no verified accounts or cross-device sync. Use a nickname. The original Firebase local-match leaderboard remains separate from server rankings and needs its own database rules review.
+## Verification
 
-## Deployment
-Use a single persistent Node service with WebSocket support. Build with npm ci && npm run build and start with npm start. Set CLIENT_ORIGIN to your exact public HTTPS origin without a trailing slash. For multiple allowed origins use commas. Set SCORE_FILE to a writable absolute path on persistent storage, e.g. /data/scores.json. That file and its .ranked companion hold the rankings and should stay private. Without this variable rankings reset on restart. The Windows launcher sets it locally. Health endpoint is /health. Keep the service on one instance since rooms and queues are in memory.
+Run npm run build, npm run test:ui and npm test. Run node standalone.mjs to rebuild the four offline HTML shortcuts after changing local gameplay. The editable entry points are src/App.jsx for local play, src/online/OnlineLobby.jsx for online play and server/index.js for multiplayer. See tests/comms.test.js for call and chat coverage.
 
-For a separate Vercel frontend set VITE_SOCKET_URL to the backend HTTPS origin before building and add the frontend to CLIENT_ORIGIN on the backend. A static deployment alone cannot host the live server. Localhost links only work on your own computer. To test locally use an incognito window for a second identity.
+Before deployment, use two devices on separate networks. Verify two-way sound, deny and re-allow microphone access, mute one caller, close the panel, start a match, disconnect and reconnect. Confirm the microphone indicator turns off on leave. Check text chat with the microphone denied. Test a spectator tab and a second room for isolation.
 
-Offline local play is available after the production service worker caches the game on HTTPS or localhost. Online rooms and leaderboard updates require connectivity. Install from Settings or the browser's install menu. On iPhone use Share then Add to Home Screen. Close older tabs when updating. Fullscreen and vibration vary by device. No live deployment was made.
+## Scope and limits
+
+This is a playable candidate for testing with friends. It has no production identity verification, distributed room storage, full anti-cheat, automatic cloud sync of local cosmetics or full video replay. Team, tournament and practice presets are local. Table environments are color themes. The game uses the existing circular turn clock. Browser rendering, mobile gestures, audio balance, offline installation and live Render deployment need device checks.
+
+The QR encoder in server/qr comes from qrcode-terminal's vendored QRCode implementation. License notices are included. The new audio was generated with Sound.
+
+## V11.2 · Reading the table in Dimension Flip
+
+In the main game choose a player count and then Dimension Flip. The starting player has a playable ↻.
+
+Each opponent shows the face pointing toward you. Light play exposes Shadow backs and vice versa. The corner badge on each of your cards shows its other face. Use Expand all to see longer rows. Scroll the rows or your hand to reach every card.
+
+When you can play a Flip, choose a preview above the rows. For example, if it turns into a blue 6, look at the next opponent's blue cards, sixes and legal wilds. A count of 0 / 5 means no match among their five cards. A count of 1 / 1 means they could go out immediately. Later seats may face a different discard by the time they play. The preview spends no card. Play the corresponding ↻ in your hand to commit. The turn clock continues.
+
+Only seated players see these backs. Spectators get counts. In pass-and-play, hand over the device at the privacy screen. There is no hand-size elimination in Dimension Flip. The discard recycles first. If every spare card is held, another double-sided deck enters play. Chaos and Survival retain their knockout rules.

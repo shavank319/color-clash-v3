@@ -1,7 +1,7 @@
 import "./Card.css";
 
 const marks = { Skip: "⊘", Rev: "⇄", W: "✦" };
-const names = { Skip: "Skip", Rev: "Reverse", W: "Wild", "+2": "Draw Two", "+4": "Wild Four" };
+const names = { "↻":"Flip","⇆":"Swap","☾":"Eclipse","+3":"Shadow","+5":"Blast","+8":"Nova", Skip: "Skip", Rev: "Reverse", W: "Wild", "+2": "Draw Two", "+4": "Wild Four" };
 
 function Card({ color, value, faceDown = false, animate = false }) {
   const label = marks[value] || value;

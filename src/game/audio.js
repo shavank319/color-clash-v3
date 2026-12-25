@@ -2,9 +2,8 @@
 // Frequencies, envelopes and timings are deliberately short and gentle.
 export const SOUND_KINDS = ["click","play","draw","turn","tick","timeout","skip","reverse","draw2","wild4","wild","uno","catch","start","win","lose","join","invalid"];
 const clamp = n => Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
-const midi = n => 440*2**((n-69)/12);
-export function createSoundEngine(Context, timers = globalThis) {
-  let ctx, effects, music, noise, musicTimer, musicCursor = 0, nextBar = 0, disposed = false;
+export function createSoundEngine(Context) {
+  let ctx, effects, noise, disposed = false;
   let prefs = {sound:true,sfxVolume:.65,music:false,musicVolume:.24};
   let visible = true;
   const voices = new Set();
@@ -41,41 +40,18 @@ export function createSoundEngine(Context, timers = globalThis) {
     src.onended=()=>{voices.delete(src);src.disconnect();filter.disconnect();g.disconnect()};
     src.start(time);src.stop(time+length);
   }
-  function startMusic() {
-    if(!ctx||disposed||!prefs.music||!visible||musicTimer!=null||ctx.state!=="running")return;
-    // An original low-volume ambient pattern; no samples or borrowed tunes.
-    const progression=[[45,52,57,60],[43,50,55,59],[41,48,53,57],[48,55,60,64]];
-    nextBar=ctx.currentTime+.08;
-    const schedule=()=>{
-      if(!ctx||ctx.state!=="running")return;
-      if(nextBar<ctx.currentTime)nextBar=ctx.currentTime+.05;
-      while(nextBar<ctx.currentTime+.24){
-        const chord=progression[musicCursor++%progression.length];
-        tone(music,nextBar,midi(chord[0]),midi(chord[0]),1.9,.12,"sine");
-        [1,2,3,2].forEach((note,i)=>tone(music,nextBar+i*.5,midi(chord[note]+12),midi(chord[note]+12),.43,.055,"triangle"));
-        nextBar+=2;
-      }
-    };
-    schedule();musicTimer=timers.setInterval(schedule,100);
-  }
-  function stopMusic(){
-    if(musicTimer!=null)timers.clearInterval(musicTimer);
-    musicTimer=null;
-  }
   function configure(next, isVisible=visible) {
     prefs={...prefs,...next};visible=isVisible;
     volume(effects,prefs.sound&&visible?prefs.sfxVolume:0);
-    volume(music,prefs.music&&visible?prefs.musicVolume:0);
-    if(prefs.music&&visible)startMusic();else stopMusic();
   }
   async function unlock() {
     if(disposed||!Context)return false;
     try{
       if(!ctx){
         ctx=new Context();
-        effects=ctx.createGain();music=ctx.createGain();
-        effects.gain.value=0;music.gain.value=0;
-        effects.connect(ctx.destination);music.connect(ctx.destination);
+        effects=ctx.createGain();
+        effects.gain.value=0;
+        effects.connect(ctx.destination);
         noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.55),ctx.sampleRate);
         const samples=noise.getChannelData(0);
         for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
@@ -113,7 +89,7 @@ export function createSoundEngine(Context, timers = globalThis) {
     return true;
   }
   function dispose(){
-    disposed=true;stopMusic();
+    disposed=true;
     for(const v of voices){try{v.stop()}catch{/* finished */}}
     voices.clear();
     if(ctx){try{Promise.resolve(ctx.close()).catch(()=>{})}catch{/* closed */}}

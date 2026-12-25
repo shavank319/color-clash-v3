@@ -1,0 +1,48 @@
+import {useState,useEffect} from "react"
+import {socket} from "./socket"
+import Button from "../components/Button"
+export function tier(r){return ["Bronze","Silver","Gold","Platinum","Diamond","Master","Grandmaster"][Math.min(6,Math.floor(r/500))]}
+export default function Account({connected,setName}){
+ const [today]=useState(()=>new Date().toISOString().slice(0,10))
+ const [key,setKey]=useState(()=>localStorage.getItem("ccAccess")||"")
+ const [handle,setHandle]=useState("")
+ const [user,setUser]=useState()
+ const [message,note]=useState("")
+ function activateKey(k){
+   if(!/^[a-f0-9]{48}$/.test(k))return note("Check your access key.")
+   localStorage.setItem("ccAccess",k);setKey(k);socket.disconnect().connect()
+ }
+ function request(action,target=handle){
+   socket.timeout(5000).emit("account",{action,handle:target},(err,r)=>{
+    if(err||!r?.ok)return note(r?.error||"Reconnect and try again.")
+    note("")
+    if(r.key){setHandle("");activateKey(r.key);return}
+    setUser(r.user);setName(r.user.handle);localStorage.setItem("guestName",r.user.handle)
+   })
+ }
+ useEffect(()=>{if(connected&&localStorage.getItem("ccAccess"))request("me")},[connected])
+ return <details className="panel account"><summary>{user?"@"+user.handle+" · "+user.xp+" XP · Friends":"Account & friends · Optional"}</summary>
+ <div className="stack">
+ <p>Keep your private key safe. Anyone with it can use your account. Save a copy before signing out.</p>
+ {!user&&<><label className="field">New handle<input maxLength={12} value={handle} onChange={e=>setHandle(e.target.value)}/></label>
+ <Button disabled={!connected} onClick={()=>request("register")}>Create account</Button></>}
+ <label className="field">Private access key<input type="password" autoComplete="off" readOnly={!!user} value={key} onChange={e=>setKey(e.target.value.trim())}/></label>
+ {!user?<Button onClick={()=>activateKey(key)}>Sign in with key</Button>:<>
+ <Button variant="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(key);note("Private key copied. Store it securely.")}catch{note("Select the key field and copy manually.")}}}>Copy my private key</Button>
+ <strong>{user.games} online games · {user.wins} wins · Level {1+Math.floor(user.xp/200)}</strong>
+ <Button disabled={user.claimed===today} onClick={()=>request("claim")}>{user.claimed===today?"Daily reward claimed":"Claim daily +20 XP"}</Button>
+ <label className="field">Friend handle<input maxLength={12} value={handle} onChange={e=>setHandle(e.target.value)}/></label>
+ <div className="two-buttons"><Button onClick={()=>request("add")}>Add friend</Button><Button variant="secondary" onClick={()=>request("me")}>Refresh</Button></div>
+ {["requests","pending","friends"].map(k=><div key={k}><strong>{k.toUpperCase()} · {user[k].length}</strong>
+ {user[k].map(n=><div key={n} className="field-row">@{n}{k==="requests"&&<Button onClick={()=>request("add",n)}>Accept</Button>}<Button variant="ghost" onClick={()=>request("remove",n)}>Remove</Button></div>)}</div>)}
+ </>}
+ {localStorage.getItem("ccAccess")&&<Button variant="ghost" onClick={()=>{localStorage.removeItem("ccAccess");location.reload()}}>Sign out</Button>}
+ <small role="status">{message}</small></div></details>
+}
+export function Invite({code,send}){
+ const [grid,setGrid]=useState()
+ const link=location.origin+"/online?mode=join&code="+code
+ return <><div className="two-buttons"><Button variant="secondary" onClick={()=>grid?setGrid(null):send("inviteQR",{},r=>setGrid(r.grid))}>{grid?"Hide":"Show"} QR</Button>
+ <a className="share" href={"https://wa.me/?text="+encodeURIComponent("Join my Color Clash room "+link)} target="_blank" rel="noreferrer">WhatsApp ↗</a></div>
+ {grid&&<svg width="200" style={{margin:"auto"}} role="img" aria-label="Scan to join" shapeRendering="crispEdges" viewBox={[-4,-4,grid.length+8,grid.length+8].join(" ")}><rect x="-4" y="-4" width="100%" height="100%" fill="white"/>{grid.map((row,y)=>row.map((on,x)=>on&&<rect key={x} x={x} y={y} width="1" height="1"/>))}</svg>}</>
+}

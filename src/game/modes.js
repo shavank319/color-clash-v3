@@ -1,0 +1,66 @@
+import {buildDeck,shuffle} from "./deck.js"
+export const modes=["Classic","Dimension Flip","Chaos","Survival"]
+export const info={
+ Classic:"Match a color or symbol. Empty your hand first.",
+ "Dimension Flip":"Study opponents’ outward faces. A ↻ turns all hands and piles over. Highlighted backs match the previewed Flip. Shadow has +3 and Eclipse. No hand limit.",
+ Chaos:"Stack any draw attack or take the total. Reverse a stack once per player. ⇆ swaps hands with the next seat. At 18 cards you're out.",
+ Survival:"Last player standing wins. At 12 cards you are out. Empty your hand to hit every rival with +4 and refill to 3."
+}
+export function variantDeck(mode){
+ const deck=buildDeck()
+ const add=(color,value,type)=>deck.push({color,value,type,id:deck.length})
+ for(const color of ["red","green","yellow","blue"]){
+   if(mode==="Dimension Flip")for(let i=0;i<3;i++)add(color,"↻","flip")
+   if(mode==="Survival"){add(color,"+2","draw2");add(color,"+3","surge")}
+   if(mode==="Chaos"){
+     for(let i=0;i<3;i++){add(color,"+5","blast");add(color,"⇆","swap")}
+     add(color,"+8","nova")
+   }
+ }
+ if(mode==="Chaos")for(const color of ["red","green","yellow","blue"])for(let i=0;i<12;i++)add(color,String(i%10),"number")
+ if(mode!=="Dimension Flip")return deck
+ const backs=shuffle(deck.map(({color,type,value})=>{
+   if(type==="draw2")return {color,type:"shadow",value:"+3"}
+   if(type==="skip")return {color,type:"eclipse",value:"☾"}
+   return {color,type,value}
+ }))
+ return deck.map((c,i)=>({...c,back:backs[i]}))
+}
+export function turnOver(state){
+ const flip=({id,back,...face})=>({id,...back,back:face})
+ const discardPile=state.discardPile.map(flip)
+ const color=discardPile.at(-1).color
+ return {...state,discardPile,drawPile:state.drawPile.map(flip),hands:state.hands.map(h=>h.map(flip)),dark:!state.dark,currentColor:color==="black"?state.currentColor:color}
+}
+export const attacks={draw2:2,surge:3,wild4:4,blast:5,nova:8}
+
+// Reserve one signature card per seat, then choose a matching numbered opener.
+// The remaining cards are still dealt randomly, without creating duplicates.
+export function openingDeck(mode){
+ const pool=shuffle(variantDeck(mode))
+ const type={"Dimension Flip":"flip",Chaos:"blast",Survival:"draw2"}[mode]
+ if(!type)return {pool}
+ const take=predicate=>pool.splice(pool.findIndex(predicate),1)[0]
+ const first=take(c=>c.type===type)
+ const top=take(c=>c.type==="number"&&c.color===first.color)
+ return {pool,first,top,type}
+}
+
+// An outward face is public to opponents, never the associated ID or inner face.
+export function visibleBacks(game, viewer){
+  if(game.mode!=="Dimension Flip"||!Number.isInteger(viewer)||viewer<0||viewer>=game.numPlayers)return undefined
+  return game.hands.map((hand,i)=>i===viewer?null:hand.map(({back})=>{
+    const {color,type,value}=back
+    return {color,type,value}
+  }))
+}
+
+// Only add cards when every recyclable card is already in a hand.
+export function extraFlipDeck(state, drawn, top){
+  let id=0
+  for(const pile of [...state.hands,drawn,top])for(const c of pile)id=Math.max(id,c.id+1)
+  return shuffle(variantDeck("Dimension Flip")).map(({back,...c})=>{
+    const face={color:c.color,value:c.value,type:c.type}
+    return state.dark?{id:id++,...back,back:face}:{id:id++,...face,back}
+  })
+}

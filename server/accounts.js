@@ -5,6 +5,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
  handle TEXT PRIMARY KEY, digest TEXT UNIQUE, games INTEGER DEFAULT 0,
  wins INTEGER DEFAULT 0, xp INTEGER DEFAULT 0, claimed TEXT DEFAULT '');
  CREATE TABLE IF NOT EXISTS links (sender TEXT, recipient TEXT, PRIMARY KEY(sender,recipient));`)
+if(!db.prepare("PRAGMA table_info(users)").all().some(c=>c.name==="streak"))db.exec("ALTER TABLE users ADD COLUMN streak INTEGER DEFAULT 0")
+db.exec("CREATE INDEX IF NOT EXISTS recipient_index ON links(recipient)")
 const hash=k=>createHash('sha256').update(k).digest('hex')
 export function identify(key){
  if(typeof key!=="string"||!/^[a-f0-9]{48}$/.test(key))return null
@@ -19,10 +21,11 @@ export function award(room){
  })
 }
 function details(h){
- const user=db.prepare('SELECT handle,games,wins,xp,claimed FROM users WHERE handle=?').get(h)
+ const user=db.prepare('SELECT handle,games,wins,xp,claimed,streak FROM users WHERE handle=?').get(h)
  const incoming=db.prepare('SELECT sender FROM links WHERE recipient=?').all(h).map(x=>x.sender)
  const outgoing=db.prepare('SELECT recipient FROM links WHERE sender=?').all(h).map(x=>x.recipient)
- return {...user,friends:incoming.filter(x=>outgoing.includes(x)),requests:incoming.filter(x=>!outgoing.includes(x)),pending:outgoing.filter(x=>!incoming.includes(x))}
+ const requests=new Set(incoming),sent=new Set(outgoing)
+ return {...user,day:new Date().toISOString().slice(0,10),online:incoming.filter(x=>sent.has(x)&&online.has(x)),friends:incoming.filter(x=>sent.has(x)),requests:incoming.filter(x=>!sent.has(x)),pending:outgoing.filter(x=>!requests.has(x))}
 }
 export function install(socket){
  socket.data.handle=identify(socket.handshake.auth.key)
@@ -45,11 +48,48 @@ export function install(socket){
     if(req.action==="add")db.prepare("INSERT OR IGNORE INTO links VALUES(?,?)").run(h,target)
     else db.prepare("DELETE FROM links WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)").run(h,target,target,h)
    }
+   if(["add","remove"].includes(req?.action))for(const client of online.get(target)||[])client.emit("friendChange")
    if(req?.action==="claim"){
-    const day=new Date().toISOString().slice(0,10)
-    db.prepare("UPDATE users SET claimed=?,xp=xp+20 WHERE handle=? AND claimed<>?").run(day,h,day)
+    const now=Date.now(),day=new Date(now).toISOString().slice(0,10)
+    const yesterday=new Date(now-86400000).toISOString().slice(0,10)
+    const previous=db.prepare("SELECT claimed,streak FROM users WHERE handle=?").get(h)
+    const streak=previous.claimed===yesterday?previous.streak+1:1
+    db.prepare("UPDATE users SET claimed=?,streak=?,xp=xp+? WHERE handle=? AND claimed<>?").run(day,streak,streak%7===0?100:20,h,day)
    }
    ack({ok:true,user:details(h)})
   }catch{fail("Account storage unavailable.")}
+ })
+}
+
+const online=new Map()
+function mutual(a,b){
+ return !!db.prepare("SELECT 1 FROM links l JOIN links r ON r.sender=l.recipient AND r.recipient=l.sender WHERE l.sender=? AND l.recipient=?").get(a,b)
+}
+export function social(socket,currentRoom){
+ const h=socket.data.handle
+ if(!h)return
+ if(!online.has(h))online.set(h,new Set())
+ const devices=online.get(h)
+ devices.add(socket)
+ function notify(){
+  for(const friend of details(h).friends)
+    for(const client of online.get(friend)||[])client.emit("friendChange")
+ }
+ notify()
+ socket.on("disconnect",()=>{
+  devices.delete(socket)
+  if(!devices.size){online.delete(h);notify()}
+ })
+ socket.on("inviteFriend",(target,ack)=>{
+  if(typeof ack!=="function")return
+  const room=currentRoom(socket)
+  if(typeof target!=="string"||!room||room.quick||room.game||!room.players.some(p=>p.id===socket.id)||!mutual(h,target))
+    return ack({ok:false,error:"Invite a mutual friend from a waiting room."})
+  if(Date.now()-(socket.data.invitedAt||0)<3000)return ack({ok:false,error:"Wait a moment before inviting again."})
+  const guests=[...(online.get(target)||[])].filter(s=>!currentRoom(s))
+  if(!guests.length)return ack({ok:false,error:"Friend is offline or already playing."})
+  socket.data.invitedAt=Date.now()
+  for(const guest of guests)guest.emit("friendInvite",{from:h,code:room.code,mode:room.mode})
+  ack({ok:true})
  })
 }

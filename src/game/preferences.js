@@ -17,6 +17,7 @@ export function usePreferences() {
   });
   useEffect(() => {
     document.documentElement.dataset.gold=prefs.gold?"on":"off";
+    document.documentElement.dataset.skin=prefs.skin||"classic";
     document.documentElement.dataset.theme = prefs.theme;
     document.documentElement.dataset.motion = prefs.motion ? "on" : "off";
     try { localStorage.setItem("ccPreferences", JSON.stringify(prefs)); } catch { /* storage disabled */ }
@@ -29,6 +30,12 @@ export function useGameAudio(prefs,mode,dark) {
   useEffect(()=>{live.current=prefs},[prefs]);
   const track=mode==="Dimension Flip"?(dark?2:1):["Chaos","Survival"].includes(mode)?2:0;
   const player=useRef(null);
+  const [talking,setTalking]=useState(false)
+  useEffect(()=>{
+    const change=e=>setTalking(e.detail)
+    window.addEventListener("cc-voice-active",change)
+    return ()=>window.removeEventListener("cc-voice-active",change)
+  },[])
   useEffect(()=>{
     if(!prefs.music)return;
     const a=new Audio("/mix"+track+".mp3");
@@ -37,7 +44,7 @@ export function useGameAudio(prefs,mode,dark) {
     resume();document.addEventListener("visibilitychange",resume);window.addEventListener("pointerdown",resume);
     return ()=>{a.pause();player.current=null;document.removeEventListener("visibilitychange",resume);window.removeEventListener("pointerdown",resume)};
   },[track,prefs.music]);
-  useEffect(()=>{if(player.current)player.current.volume=prefs.musicVolume},[prefs.musicVolume]);
+  useEffect(()=>{if(player.current)player.current.volume=prefs.musicVolume*(talking?.22:1)},[prefs.musicVolume,talking,track,prefs.music]);
   const clips=useRef([]);
   const engine = useRef(null);
   useEffect(() => {

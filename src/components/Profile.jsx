@@ -26,7 +26,7 @@ export default function Profile({name}){
  <div className="field-row"><h3>Level {1+Math.floor(p.xp/200)}</h3><b>{p.xp} XP</b></div>
  <progress max="200" value={p.xp%200}/>
  <div className="numbers">{[[p.games,"Played"],[p.wins,"Wins"],[p.games?Math.round(100*p.wins/p.games)+"%":"—","Win rate"],[p.best,"Best streak"]].map(([v,l])=><div key={l}><strong>{v}</strong><small>{l}</small></div>)}</div>
- <h3>Choose your avatar</h3><div className="reactions">{["🐯","🦊","🐼","👾","🦉","🦁"].map(a=><button aria-pressed={avatar===a} key={a} onClick={()=>{localStorage.setItem("ccAvatar",a);pick(a)}}>{a}</button>)}</div>
+ <h3>Choose your avatar</h3><div className="reactions">{Array.from("🐯🦊🐼👾🦉🦁🐳🐸🦄🐙🦋🦖").map(a=><button aria-pressed={avatar===a} key={a} onClick={()=>{localStorage.setItem("ccAvatar",a);pick(a)}}>{a}</button>)}</div>
  <h3>Achievements</h3><div className="two-buttons">{[[p.wins>0,"First win"],[p.best>=3,"3 straight wins"],[p.games>=10,"10 games"],[p.modes?.length>=3,"Win 3 modes"]].map(([on,l])=><span className={on?"earned":""} key={l}>{on?"✓":"○"} {l}</span>)}</div>
  <strong>Daily · {Math.min(wins,3)} / 3 wins · +40 XP</strong>
  <small>Monthly season · {p.month===today.slice(0,7)?p.monthWins:0} / 10 wins for a champion frame and 100 XP. Resets in UTC.</small>

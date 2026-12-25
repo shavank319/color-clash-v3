@@ -1,3 +1,4 @@
+import {memo} from "react";
 import "./Card.css";
 
 const marks = { Skip: "⊘", Rev: "⇄", W: "✦" };
@@ -25,4 +26,4 @@ function Card({ color, value, faceDown = false, animate = false }) {
     </div>
   );
 }
-export default Card;
+export default memo(Card);

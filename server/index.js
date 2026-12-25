@@ -1,9 +1,12 @@
 import {installComms,exitVoice} from "./comms.js"
 import {newCup,finishRound} from "./cup.js"
-import {install,award,social} from "./accounts.js"
-import {modes,visibleBacks} from "../src/game/modes.js"
+import {googleAuth} from "./google.js"
+import {communityStore} from "./community.js"
+import {install,db,social} from "./accounts.js"
+import {modes,visibleBacks,modeClock,teamMode} from "../src/game/modes.js"
 import {takeAiTurn} from "../src/game/ai.js"
 import QRCode from "./qr/index.js"
+const community=communityStore(db)
 const deckOf=d=>modes.includes(d?.mode)?d.mode:"Classic"
 const identityOf=s=>s.data.handle?"account:"+s.data.handle:s.handshake.auth.identity
 import {spawn} from "node:child_process";
@@ -43,7 +46,9 @@ function rate(room,winner){
   room.rated=true;
   room.players.forEach((p,i)=>{
     const old=ladder.get(p.identity)||{rating:1000,wins:0};
-    ladder.set(p.identity,{name:p.name,rating:Math.max(0,old.rating+(winner===i?16:-16)),wins:old.wins+Number(winner===i)});
+    const season=new Date().toISOString().slice(0,7)
+    const seasonRating=old.season===season?old.seasonRating:1000
+    ladder.set(p.identity,{name:p.name,rating:Math.max(0,old.rating+(winner===i?16:-16)),wins:old.wins+Number(winner===i),season,seasonRating:Math.max(0,seasonRating+(winner===i?16:-16))});
   });
   if(ladderPath)try{writeFileSync(ladderPath+".tmp",JSON.stringify([...ladder]),{mode:0o600});renameSync(ladderPath+".tmp",ladderPath)}catch{console.error("Rank storage unavailable")}
 }
@@ -61,13 +66,15 @@ function seatPlayer(socket,name){
 }
 function queueFor(socket,data,ack){
   if(currentRoom(socket)||queue.has(socket.id))return reply(ack,{ok:false,error:"Already in a room or queue."});
+  if(teamMode(deckOf(data)))return reply(ack,{ok:false,error:"Create a 4 or 6 player Team Battle room."})
   const ranked=!!data?.ranked, identity=identityOf(socket);
   if(ranked&&!socket.data.handle&&(typeof identity!=="string"||!/^[a-f0-9]{32}$/.test(identity)))return reply(ack,{ok:false,error:"Ranked requires a browser profile."});
-  const peer=[...queue.values()].find(q=>q.mode===deckOf(data)&&q.ranked===ranked&&(!ranked||identity!==identityOf(q.socket)));
-  if(!peer){queue.set(socket.id,{mode:deckOf(data),ranked,socket,name:cleanName(data?.name)});return reply(ack,{ok:true,waiting:true})}
+  const rating=id=>ladder.get(id)?.rating??1000;
+  const peer=[...queue.values()].find(q=>q.mode===deckOf(data)&&q.ranked===ranked&&(!ranked||(identity!==identityOf(q.socket)&&Math.abs(rating(identity)-rating(identityOf(q.socket)))<=100+100*Math.floor((Date.now()-q.since)/15000))));
+  if(!peer){queue.set(socket.id,{mode:deckOf(data),ranked,socket,since:Date.now(),name:cleanName(data?.name)});return reply(ack,{ok:true,waiting:true})}
   queue.delete(peer.socket.id);
   const code=makeRoomCode();
-  const room={code,mode:deckOf(data),ranked,quick:true,hostId:peer.socket.id,players:[seatPlayer(peer.socket,peer.name),seatPlayer(socket,data?.name)]};
+  const room={code,mode:deckOf(data),seconds:modeClock(deckOf(data)),size:deckOf(data)==="Hardcore"?9:7,ranked,quick:true,hostId:peer.socket.id,players:[seatPlayer(peer.socket,peer.name),seatPlayer(socket,data?.name)]};
   rooms.set(code,room);
   for(const client of [peer.socket,socket]){client.join(code);client.data.roomCode=code}
   reply(ack,{ok:true});begin(room);
@@ -94,7 +101,7 @@ function recordResult(room) {
   if (room.game.winner === null || room.scoreRecorded) return;
   room.scoreRecorded = true;
   if(room.cup){finishRound(room);sendRoomUpdate(io,room)}
-  try{award(room)}catch{console.error("Could not store account result")}
+  try{community.record(room)}catch{console.error("Could not store account result")}
   rate(room,room.game.winner);
   const name = room.players[room.game.winner].name;
   const key = name.toLowerCase();
@@ -172,7 +179,7 @@ function gameViewFor(room, seat) {
   const game = room.game;
   return {
     seat,usedCounter:game.usedCounter,mode:game.mode,dark:game.dark,debt:game.debt,limit:game.limit,out:game.out,
-    avatars:room.players.map(p=>p.avatar),names: room.players.map((p) => p.name),
+    avatars:room.players.map(p=>p.avatar),names: room.players.map((p,i) => teamMode(room.mode)?(i%2?"B · ":"A · ")+p.name:p.name),
     matchId:room.matchId, ranked:!!room.ranked,
     myHand: game.hands[seat]??[],
     opponentBacks:visibleBacks(game,seat),
@@ -313,8 +320,9 @@ function checkTurn(room, socket) {
   return null;
 }
 
-const httpServer = createServer((req, res) => {
-  serve(req,res);
+const auth=googleAuth(db)
+const httpServer = createServer(async(req,res)=>{
+ try{if(!await auth(req,res))serve(req,res)}catch{if(!res.headersSent)res.writeHead(500);res.end("Request failed")}
 });
 
 const io = new Server(httpServer, {
@@ -329,19 +337,23 @@ io.on("connection", (socket) => {
   let packets=0,signals=0,windowStart=Date.now();
   socket.use(([_event,...args],next)=>{
     if(typeof _event!=="string")return;
+    if(socket.data.handle&&community.banned(socket.data.handle)){socket.disconnect(true);return}
     if(Date.now()-windowStart>1000){signals=packets=0;windowStart=Date.now()}
     if(_event==="voiceSignal"?++signals>120:++packets>35)return reply(args.at(-1),{ok:false,error:"Slow down."});
     next();
   });
-  install(socket);social(socket,currentRoom);
+  install(socket);
+  if(socket.data.handle&&community.banned(socket.data.handle)){socket.disconnect(true);return}
+  social(socket,currentRoom);community.install(io,socket);
   installComms(io,socket,currentRoom);
   socket.on("publicRooms",(_,ack)=>{
-    const open=[]
+    const open=[],watching=[]
     for(const r of rooms.values()){
-      if(r.listed&&!r.game&&r.players.length<10)open.push({code:r.code,mode:r.mode,count:r.players.length})
-      if(open.length===20)break
+      if(r.listed&&!r.game&&r.players.length<10&&open.length<20)open.push({code:r.code,mode:r.mode,count:r.players.length,cup:r.cup?.target||0})
+      if(r.listed&&r.game&&!r.cup&&watching.length<20)watching.push({code:r.code,mode:r.mode,count:r.players.length})
+      if(open.length>=20&&watching.length>=20)break
     }
-    reply(ack,{ok:true,open})
+    reply(ack,{ok:true,open,watching})
   })
   socket.on("ready",(_,ack)=>{
     const room=currentRoom(socket),p=room?.players.find(x=>x.id===socket.id);
@@ -394,7 +406,7 @@ io.on("connection", (socket) => {
   socket.on("ladder",(_,ack)=>{
     const id=identityOf(socket),mine=ladder.get(id)
     const ranking=[...ladder.values()].sort((a,b)=>b.rating-a.rating||b.wins-a.wins)
-    reply(ack,{ok:true,scores:ranking.slice(0,20),mine:mine?.rating??1000,position:mine?ranking.indexOf(mine)+1:null,total:ranking.length})
+    reply(ack,{ok:true,scores:ranking.slice(0,20),mine:mine?.rating??1000,position:mine?ranking.indexOf(mine)+1:null,total:ranking.length,season:new Date().toISOString().slice(0,7),seasonScores:ranking.filter(x=>x.season===new Date().toISOString().slice(0,7)).map(x=>({name:x.name,rating:x.seasonRating})).sort((a,b)=>b.rating-a.rating).slice(0,20)})
   });
   socket.on("getLeaderboard", (_data, ack) => {
     const top = [...scores.values()].sort((a,b) => b.wins - a.wins || a.name.localeCompare(b.name)).slice(0,10);
@@ -405,11 +417,11 @@ io.on("connection", (socket) => {
     leaveCurrentRoom(io, socket);
 
     const code = makeRoomCode();
-    const cup=newCup(data?.cup)
+    const cup=teamMode(deckOf(data))?null:newCup(data?.cup)
     const room = {
-      code,mode:deckOf(data),cup,listed:!cup&&data?.listed===true,
-      size:[5,7,9].includes(data?.size)?data.size:7,
-      seconds:[0,5,10,15,20,30,60].includes(data?.seconds)?data.seconds:15,
+      code,mode:deckOf(data),cup,listed:data?.listed===true&&(!cup||data?.publicCup===true),
+      size:deckOf(data)==="Hardcore"?9:[5,7,9].includes(data?.size)?data.size:7,
+      seconds:deckOf(data)==="Speed Clash"?5:[0,5,10,15,20,30,60].includes(data?.seconds)?data.seconds:15,
       hostId: socket.id,
       players: [seatPlayer(socket,data?.name)],
       game: null,
@@ -487,6 +499,7 @@ io.on("connection", (socket) => {
       return reply(ack, { ok: false, error: "A game is already in progress." });
     }
 
+    if(teamMode(room.mode)&&![4,6].includes(room.players.length))return reply(ack,{ok:false,error:"Team Battle needs 4 or 6 players."});
     if(room.quick||room.players.some(p=>p.away||p.ready===false)||room.game)return reply(ack,{ok:false,error:"Wait for all players or vote for a rematch."});
     reply(ack,{ok:true});begin(room);
   });

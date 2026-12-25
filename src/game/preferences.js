@@ -9,13 +9,15 @@ function playClip(pool,clip,volume){
   a.play().catch(()=>{})
 }
 
-const defaults={haptics:false,sound:true,sfxVolume:.65,music:false,musicVolume:.24,motion:true,theme:"midnight"};
+const defaults={haptics:false,sound:true,sfxVolume:.65,music:false,musicVolume:.24,motion:true,quality:"high",announcements:false,theme:"midnight"};
 export function usePreferences() {
   const [prefs, setPrefs] = useState(() => {
     try { return {...defaults,...JSON.parse(localStorage.getItem("ccPreferences") || "{}")}; }
     catch { return {...defaults}; }
   });
   useEffect(() => {
+    document.documentElement.dataset.quality=prefs.quality||"high";
+    document.documentElement.dataset.clubskin=localStorage.getItem("ccClubSkin")||"";
     document.documentElement.dataset.gold=prefs.gold?"on":"off";
     document.documentElement.dataset.skin=prefs.skin||"classic";
     document.documentElement.dataset.theme = prefs.theme;
@@ -28,7 +30,7 @@ export function usePreferences() {
 export function useGameAudio(prefs,mode,dark) {
   const live=useRef(prefs);
   useEffect(()=>{live.current=prefs},[prefs]);
-  const track=mode==="Dimension Flip"?(dark?2:1):["Chaos","Survival"].includes(mode)?2:0;
+  const track=mode==="Dimension Flip"?(dark?2:1):["Chaos","Survival","Battle Royale","Hardcore","Speed Clash"].includes(mode)?2:0;
   const player=useRef(null);
   const [talking,setTalking]=useState(false)
   useEffect(()=>{
@@ -84,6 +86,13 @@ export function useMatchFeedback({event, winner, won, deadline, clockOffset=0, y
     }
     if(winner!=null) sound(won?"win":"lose");
     else if(event.uno && event.kind!=="uno")sound("uno");
+    try{
+      const prefs=JSON.parse(localStorage.getItem("ccPreferences")||"{}")
+      if(prefs.announcements&&!document.hidden&&window.speechSynthesis){
+        const phrase=winner!=null?(won?"Victory":"Match complete"):event.kind==="flip"?"Table flipped":event.kind==="uno"?"One card remaining":event.kind==="timeout"?"Time expired":null
+        if(phrase){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(phrase);utterance.volume=.6;window.speechSynthesis.speak(utterance)}
+      }
+    }catch{}
   },[event,winner,won,sound,haptics,seat]);
   useEffect(()=>{
     if(!yourTurn||deadline==null||winner!=null)return;

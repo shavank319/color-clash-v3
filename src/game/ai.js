@@ -141,7 +141,21 @@ function personality(type){
   return {cardId:card.id,colour:isWild(card)?best:null}
  }
 }
-const CHOOSERS = {aggressive:personality("aggressive"),defensive:personality("defensive"),strategic:personality("strategic"),random:(s,o)=>pickRandom([chooseEasy,chooseHard,chooseMedium])(s,o),expert:(s,o)=>o.some(c=>c.type==="swap")&&s.hands[s.currentPlayer].length<4&&o.some(c=>c.type!=="swap")?chooseHard(s,o.filter(c=>c.type!=="swap")):chooseHard(s,o), easy: chooseEasy, medium: chooseMedium, hard: chooseHard };
+function chooseMaster(state,options){
+ // Score legal cards using visible counts and the AI's own hand only.
+ const me=state.currentPlayer,n=state.numPlayers
+ const rival=state.hands[(me+state.direction+n)%n].length
+ const hand=state.hands[me],counts=colourCounts(hand)
+ let best
+ for(const card of options){
+  const action=({skip:4,reverse:3,draw2:6,wild4:8,shadow:6,blast:9,nova:12,mystery:4})[card.type]||0
+  const color=isWild(card)?bestColour(hand.filter(x=>x.id!==card.id)):card.color
+  const score=(hand.length===1?1000:0)+counts[color]*3+action*(rival<=2?5:1)-(isWild(card)&&hand.length>3?8:0)-(card.type==="swap"&&hand.length<rival?30:0)
+  if(!best||score>best.score)best={cardId:card.id,colour:isWild(card)?color:null,score}
+ }
+ return best
+}
+const CHOOSERS = {master:chooseMaster,aggressive:personality("aggressive"),defensive:personality("defensive"),strategic:personality("strategic"),random:(s,o)=>pickRandom([chooseEasy,chooseHard,chooseMedium])(s,o),expert:(s,o)=>o.some(c=>c.type==="swap")&&s.hands[s.currentPlayer].length<4&&o.some(c=>c.type!=="swap")?chooseHard(s,o.filter(c=>c.type!=="swap")):chooseHard(s,o), easy: chooseEasy, medium: chooseMedium, hard: chooseHard };
 
 // Makes one move for the current player (an AI seat). Returns the updated game state.
 // If the AI has no legal card, it draws instead.

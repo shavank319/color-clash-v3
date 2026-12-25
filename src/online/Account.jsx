@@ -4,6 +4,9 @@ import Button from "../components/Button"
 export function tier(r){return ["Bronze","Silver","Gold","Platinum","Diamond","Master","Grandmaster"][Math.min(6,Math.floor(r/500))]}
 export default function Account({connected,setName}){
 
+ const [google,setGoogle]=useState(false)
+ useEffect(()=>{fetch("/auth/config").then(r=>r.json()).then(r=>setGoogle(r.google)).catch(()=>{})},[])
+ const [recovery,setRecovery]=useState("")
  const [key,setKey]=useState(()=>localStorage.getItem("ccAccess")||"")
  const [handle,setHandle]=useState("")
  const [user,setUser]=useState()
@@ -16,6 +19,7 @@ export default function Account({connected,setName}){
    socket.timeout(5000).emit("account",{action,handle:target},(err,r)=>{
     if(err||!r?.ok)return note(r?.error||"Reconnect and try again.")
     note("")
+    if(r.code){setRecovery(r.code);return}
     if(r.key){setHandle("");activateKey(r.key);return}
     setUser(r.user);setName(r.user.handle);localStorage.setItem("guestName",r.user.handle)
    })
@@ -30,11 +34,12 @@ export default function Account({connected,setName}){
  return <details className="panel account"><summary>{user?"@"+user.handle+" · "+user.xp+" XP · Friends":"Account & friends · Optional"}</summary>
  <div className="stack">
  <p>Keep your private key safe. Anyone with it can use your account. Save a copy before signing out.</p>
- {!user&&<><label className="field">New handle<input maxLength={12} value={handle} onChange={e=>setHandle(e.target.value)}/></label>
+ {!user&&<>{google&&<a className="btn btn-secondary" href="/auth/google/start">Sign in with Google</a>}<label className="field">New handle<input maxLength={12} value={handle} onChange={e=>setHandle(e.target.value)}/></label>
  <Button disabled={!connected} onClick={()=>request("register")}>Create account</Button></>}
  <label className="field">Private access key<input type="password" autoComplete="off" readOnly={!!user} value={key} onChange={e=>setKey(e.target.value.trim())}/></label>
- {!user?<Button onClick={()=>activateKey(key)}>Sign in with key</Button>:<>
+ {!user?<><Button onClick={()=>activateKey(key)}>Sign in with key</Button><label className="field">Recovery code<input type="password" value={recovery} onChange={e=>setRecovery(e.target.value.trim())}/></label><Button variant="secondary" onClick={()=>socket.timeout(5000).emit("account",{action:"recover",handle,code:recovery},(err,r)=>err||!r?.key?note(r?.error||"Recovery failed."):activateKey(r.key))}>Recover account using handle</Button></>:<>
  <Button variant="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(key);note("Private key copied. Store it securely.")}catch{note("Select the key field and copy manually.")}}}>Copy my private key</Button>
+ <Button variant="secondary" onClick={()=>request("backup")}>Generate one-time recovery code</Button>{recovery&&<label className="field">Save this recovery code privately<input readOnly value={recovery}/></label>}
  <strong>{user.games} online games · {user.wins} wins · Level {1+Math.floor(user.xp/200)}</strong>
  <progress style={{width:"100%",accentColor:"var(--accent)"}} max={7} value={user.claimed===user.day&&user.streak%7===0?7:user.streak%7} aria-label="Progress toward seventh-day reward"/>
  <small>{user.streak} consecutive days · 100 XP every seventh day · Resets at midnight UTC</small>

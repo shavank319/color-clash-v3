@@ -4,7 +4,7 @@ Use the current Render web service for color-clash-v3-online.onrender.com. Keep 
 
 ## Before merging
 
-1. In Render, note the last successful deployment and current settings. The first start adds a streak column to the SQLite users table. Back up any stored scores or account data before redeploying. Review the pull request for any V3 custom changes you want to preserve. This release uses its own account keys. It does not migrate Firebase accounts or old rankings.
+1. In Render, note the last successful deployment and current settings. The first start adds coins and community tables to the SQLite database. Back up any stored scores or account data before redeploying. Review the pull request for any V3 custom changes you want to preserve. Existing V20 account keys remain valid with the same database. Earlier Firebase accounts and rankings are not imported.
 2. Open the existing service settings and check the following values.
 
 | Setting | Value |
@@ -20,6 +20,18 @@ Use the port Render supplies. For a single service leave VITE_SOCKET_URL unset a
 
 ## Release
 
-Merge the reviewed branch into main. If automatic deployment is off, use Manual Deploy and Deploy latest commit on the existing service. Wait for Live, then open https://color-clash-v3-online.onrender.com/health and check for OK. Verify V20 at the game URL in a private window. If an older installed app remains open, close all its tabs and reopen it. Do not clear local storage without saving your account key.
+Merge the reviewed branch into main. If automatic deployment is off, use Manual Deploy and Deploy latest commit on the existing service. Wait for Live, then open https://color-clash-v3-online.onrender.com/health and check for OK. Verify V60 at the game URL in a private window. If an older installed app remains open, close all its tabs and reopen it. Do not clear local storage without saving your account key.
 
 Invite a second player over HTTPS. Check the timer, play and draw, and use Chat and Voice call above the hand. Verify both microphones, mute, leave, reconnect, and rematch. Test on separate networks. Inspect each mode. To roll back, revert the merged pull request on GitHub and deploy the revert. Restore any previous Render settings if necessary. Code rollback does not restore stored data.
+
+## Optional services and operations
+
+- Google sign-in: set PUBLIC_ORIGIN to the exact HTTPS service origin, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your own OAuth Web client credentials. Register the exact callback URL https://color-clash-v3-online.onrender.com/auth/google/callback. Keep consent configuration and credentials private. Google sign-in creates a separate account keyed by Google subject. It does not link existing access-key accounts automatically. The default is disabled.
+- Recovery: in Account & friends save a private one-time recovery code somewhere offline. Redeem it with the same handle to rotate the access key. Old keys are revoked. Do not share access or recovery keys.
+- Storage: set ACCOUNT_DB and SCORE_FILE to persistent disk paths. Back up before every deployment. Stop match traffic and run `node scripts/backup.mjs /path/to/new-backup-folder` with the existing environment variables. Test restoration on a separate instance before replacing existing data. The backup includes SQLite and score files. No external cloud service has been provisioned.
+- Voice: optional TURN_URLS and TURN_SECRET must point at your own configured shared-secret relay. Test audio on two actual devices on different networks. Do not add relay credentials to the frontend.
+- Moderation: create your own authenticated account first, save its access key, then set ADMIN_HANDLES to its lowercase handle. Never assign a handle that another player could register. Reports and bans are available in Community. Review reports manually.
+- Scale: use one instance while rooms live in memory. The load script is local and never targets the public website. Distributed rooms, external databases and multi-region deployment require additional implementation.
+- Android and Windows: install the PWA from the supported browser. A signed Android TWA release needs an Android SDK, signing key, verified site association and store account. A signed native Windows package needs a packaging tool and signing certificate. No such binaries are included. The Windows CMD launcher starts the local game.
+
+The branch is for review. Do not merge before backing up existing storage and testing on a staging service. Merging may trigger automatic deployment. The existing website is unchanged until you choose to deploy.

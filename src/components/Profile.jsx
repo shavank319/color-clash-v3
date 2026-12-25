@@ -30,6 +30,9 @@ export default function Profile({name}){
  <h3>Achievements</h3><div className="two-buttons">{[[p.wins>0,"First win"],[p.best>=3,"3 straight wins"],[p.games>=10,"10 games"],[p.modes?.length>=3,"Win 3 modes"]].map(([on,l])=><span className={on?"earned":""} key={l}>{on?"✓":"○"} {l}</span>)}</div>
  <strong>Daily · {Math.min(wins,3)} / 3 wins · +40 XP</strong>
  <small>Monthly season · {p.month===today.slice(0,7)?p.monthWins:0} / 10 wins for a champion frame and 100 XP. Resets in UTC.</small>
+ <strong>Daily matches · {p.day===today?Math.min(p.dailyGames||0,3):0} / 3 · +30 XP</strong>
+ <strong>Weekly wins · {Math.min(p.weekWins||0,5)} / 5 · +100 XP</strong>
+ <h3>Titles</h3><p>{p.wins>=25?"Arena Champion":p.best>=3?"Rising Star":p.games>=10?"Veteran":"Challenger"}</p>
  <h3>Recent games</h3>
  {p.history.map(h=><div key={h.id}><div className="score-row"><b>{h.mode}</b>{h.win?"Win":"Loss"}<span>+{h.gain} XP</span></div>
  {h.moves?.length>0&&<><Button variant="ghost" onClick={()=>show(replay===h.id?null:h.id)}>{replay===h.id?"Close":"Replay"}</Button>{replay===h.id&&<Replay moves={h.moves}/>}</>}</div>)}

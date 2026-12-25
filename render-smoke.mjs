@@ -64,6 +64,15 @@ try{
  const win=renderToStaticMarkup(React.createElement(GameBoard,{...props,winner:0,hand:[],counts:[0,...props.counts.slice(1)],isYouWinner:true}));
  assert.match(win,/You win!/);assert.match(win,/Play again/);assert.doesNotMatch(win,/role="timer"/);
  const online=(await vite.ssrLoadModule("/src/online/OnlineLobby.jsx")).default;
+ const {onlineDestination}=await vite.ssrLoadModule("/src/online/OnlineLobby.jsx")
+ const legacy="https://color-clash-v3-online-uapq.onrender.com/online"
+ const current="https://color-clash-v3-online.onrender.com/online"
+ const invite="?mode=join&code=ABCD"
+ assert.equal(onlineDestination(new URL(legacy+invite+"&key=private")),current+invite)
+ assert.equal(onlineDestination(new URL(legacy+"#join-friend")),current+"#join-friend")
+ assert.equal(onlineDestination(new URL(legacy+"?mode=create&deck=Dimension+Flip")),current+"?mode=create&deck=Dimension+Flip")
+ assert.equal(onlineDestination(new URL(current+invite)),null)
+ assert.equal(onlineDestination(new URL("http://localhost:3012/online")),null)
  const Comms=(await vite.ssrLoadModule("/src/online/RoomComms.jsx")).default;
  const room={code:"TEST",players:[]}
  const panel=renderToStaticMarkup(React.createElement(Comms,{room}))
@@ -75,5 +84,8 @@ try{
  assert.doesNotMatch(board,/match-talk/)
  const lobby=renderToStaticMarkup(React.createElement(online));
  assert.match(lobby,/Create room/);assert.match(lobby,/Join room/);
- console.log("PASS: guest entry, menu, ten-seat board, hand actions, turn clock, warning color, audio settings, action burst, reduced-motion, victory panel, online lobby render.");
+ location.search=invite
+ const invitation=renderToStaticMarkup(React.createElement(online))
+ assert.match(invitation,/Join a friend[\s\S]*Player name[\s\S]*value="ABCD"/)
+ console.log("PASS: multiplayer alias, guest invite, guest entry, menu, ten-seat board, hand actions, turn clock, warning color, audio settings, action burst, reduced-motion, victory panel, online lobby render.");
 }finally{await vite.close()}

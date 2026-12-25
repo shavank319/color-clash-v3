@@ -17,10 +17,28 @@ function isWild(card) {
   return card.type === "wild" || card.type === "wild4";
 }
 
-function OnlineLobby() {
+// Rooms live in one server process. Route the previous Render alias before
+// connecting, keeping account keys and seat tokens on their original origin.
+export function onlineDestination(page) {
+  if(page.hostname!=="color-clash-v3-online-uapq.onrender.com")return null
+  const target=new URL("https://color-clash-v3-online.onrender.com/online")
+  const params=new URLSearchParams(page.search)
+  for(const key of ["mode","deck","code"])if(params.has(key))target.searchParams.set(key,params.get(key))
+  if(page.hash==="#join-friend")target.hash=page.hash
+  return target.href
+}
+
+function OnlineLobby(){
+  const destination=onlineDestination(location)
+  useEffect(()=>{if(destination)location.replace(destination)},[destination])
+  if(destination)return <p>Opening multiplayer… <a href={destination}>Continue to the lobby</a></p>
+  return <ConnectedLobby/>
+}
+
+function ConnectedLobby() {
   const [talkTarget,setTalkTarget]=useState(null)
   useEffect(()=>{
-    if(location.hash==="#join-friend")document.getElementById("join-friend")?.scrollIntoView({block:"center"})
+    if(location.hash==="#join-friend"||new URLSearchParams(location.search).get("mode")==="join")document.getElementById("join-friend")?.scrollIntoView({block:"center"})
   },[])
   const [connected, setConnected] = useState(() => socket.connected);
   const [name, setName] = useState(() => (localStorage.getItem("guestName") || "").slice(0, MAX_NAME_LENGTH));
@@ -160,7 +178,14 @@ function OnlineLobby() {
       inFlight.current = false;
       setBusy(false);
       if (err) return setMessage("Server did not respond. Please try again.");
-      if (!res?.ok) return setMessage(res?.error || "The action failed.");
+      if (!res?.ok) {
+        if(event==="joinRoom"){
+          setMessage(res?.error==="No room has that code." ? "Room not found. Ask the host to keep the room open and send a fresh invite link." : res?.error || "Unable to join.")
+          document.getElementById("join-friend")?.scrollIntoView({block:"center"})
+          return
+        }
+        return setMessage(res?.error || "The action failed.")
+      }
       onSuccess(res);
     });
   }, []);
@@ -185,7 +210,7 @@ function OnlineLobby() {
     const timer = setTimeout(() => {
       if (!socket.connected || autoLaunched.current) return;
       autoLaunched.current = true;
-      if(!name.trim())return;
+      if(!name.trim()){if(mode==="create")setMessage("Enter a name and choose Create room.");return;}
       if (mode === "create") createRoom();
       else if (mode === "join" && joinCode.length === 4) joinRoom();
     }, 0);
@@ -288,7 +313,10 @@ function OnlineLobby() {
         <label className="field">Time per turn<select value={seconds} onChange={e=>setSeconds(+e.target.value)}>{[0,5,10,15,20,30,60].map(v=><option key={v} value={v}>{v?v+" seconds":"Unlimited"}</option>)}</select></label>
         <label className="field">Starting cards<select value={size} onChange={e=>setSize(+e.target.value)}>{[5,7,9].map(v=><option key={v}>{v}</option>)}</select></label>
         <label><input type="checkbox" checked={listed} onChange={e=>setListed(e.target.checked)}/> List publicly until the game starts</label></div></details><Button disabled={!connected||busy} variant="success" onClick={createRoom}>＋ Create room</Button></section>
-        <section className="panel stack" id="join-friend"><h2>Join a friend</h2><label className="field"><span>Room code</span><input className="room-code-input" maxLength={4} value={joinCode} onChange={e=>setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))} placeholder="ABCD"/></label><Button disabled={!connected||busy||joinCode.length!==4} onClick={joinRoom}>Join room →</Button><Button variant="secondary" disabled={!connected||busy||joinCode.length!==4} onClick={()=>send("watch",{code:joinCode})}>Watch room</Button><Button variant="ghost" onClick={()=>send("publicRooms",{},r=>setOpen(r.open))}>Browse public rooms</Button>{open?.length===0&&<p>No open rooms yet.</p>}{open?.map(r=><Button key={r.code} disabled={!name.trim()} variant="secondary" onClick={()=>send("joinRoom",{name,code:r.code})}>{r.mode} · {r.count}/10 · Join {r.code}</Button>)}</section>
+        <section className="panel stack" id="join-friend"><h2>Join a friend</h2>
+        <label className="field"><span>Player name</span><input maxLength={MAX_NAME_LENGTH} value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your name"/></label>
+        {message&&<p role="status">{message}</p>}
+        <label className="field"><span>Room code</span><input className="room-code-input" maxLength={4} value={joinCode} onChange={e=>{setMessage("");setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))}} placeholder="ABCD"/></label><Button disabled={!connected||busy||!name.trim()||joinCode.length!==4} onClick={joinRoom}>Join room →</Button><Button variant="secondary" disabled={!connected||busy||joinCode.length!==4} onClick={()=>send("watch",{code:joinCode})}>Watch room</Button><Button variant="ghost" onClick={()=>send("publicRooms",{},r=>setOpen(r.open))}>Browse public rooms</Button>{open?.length===0&&<p>No open rooms yet.</p>}{open?.map(r=><Button key={r.code} disabled={!name.trim()} variant="secondary" onClick={()=>send("joinRoom",{name,code:r.code})}>{r.mode} · {r.count}/10 · Join {r.code}</Button>)}</section>
       </div>
     </main>}
     {room&&<div className="mode-line">{spectator?"Spectating":room.ranked?"Ranked duel":room.quick?"Quick match":"Room "+room.code} · {room.mode} · {room.seconds?room.seconds+"s":"Untimed"} · {room.size} cards · {ping==null?"Checking connection":ping+" ms"}{away&&" · Reconnecting "+away}{gameOver&&" · Rematch votes "+room.votes.length+"/"+room.players.length}</div>}

@@ -1,4 +1,4 @@
-# Color Clash V11.2
+# Color Clash V20
 
 Start with START-HERE.md. This is a separate development build based on the Render-ready Color Clash V3. No live service or repository was changed.
 
@@ -26,7 +26,7 @@ This is a playable candidate for testing with friends. It has no production iden
 
 The QR encoder in server/qr comes from qrcode-terminal's vendored QRCode implementation. License notices are included. The new audio was generated with Sound.
 
-## V11.2 · Reading the table in Dimension Flip
+## V20 · Reading the table in Dimension Flip
 
 In the main game choose a player count and then Dimension Flip. The starting player has a playable ↻.
 
@@ -35,3 +35,7 @@ Each opponent shows the face pointing toward you. Light play exposes Shadow back
 When you can play a Flip, choose a preview above the rows. For example, if it turns into a blue 6, look at the next opponent's blue cards, sixes and legal wilds. A count of 0 / 5 means no match among their five cards. A count of 1 / 1 means they could go out immediately. Later seats may face a different discard by the time they play. The preview spends no card. Play the corresponding ↻ in your hand to commit. The turn clock continues.
 
 Only seated players see these backs. Spectators get counts. In pass-and-play, hand over the device at the privacy screen. There is no hand-size elimination in Dimension Flip. The discard recycles first. If every spare card is held, another double-sided deck enters play. Chaos and Survival retain their knockout rules.
+
+## V20 release
+
+See START-HERE.md for private cups, mutual friend invitations, streaks, skins, voice and app shortcuts. The built-in cup is a multi-round points race for a fixed table of 2–10 players. Rankings and accounts need persistent storage to survive redeployment. Voice uses peer-to-peer WebRTC and can require a TURN relay on restrictive networks.

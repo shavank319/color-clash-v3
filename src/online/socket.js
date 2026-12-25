@@ -10,7 +10,7 @@ export const socket = io(serverUrl || undefined, {
       identity=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
       localStorage.setItem("ccDevice",identity);
     }
-    cb({identity,recover:true,key:localStorage.getItem("ccAccess")});
+    cb({identity,avatar:localStorage.getItem("ccAvatar"),recover:true,key:localStorage.getItem("ccAccess")});
   },
   autoConnect: false,
   timeout: 8000,

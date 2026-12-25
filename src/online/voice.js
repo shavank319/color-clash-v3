@@ -1,6 +1,7 @@
 // One audio connection per consenting peer. The newest joiner creates each offer.
 export function createCall(socket,code,update){
   const peers=new Map(),ignored=new Set()
+  let volume=1
   let stream,session,servers,request=0,pending=false,people=[],warning=""
   function report(){
     update({people,joined:!!session,pending,warning,muted:!!stream&&!stream.getAudioTracks()[0]?.enabled,
@@ -12,6 +13,7 @@ export function createCall(socket,code,update){
   function drop(id){
     const p=peers.get(id)
     if(!p)return
+    clearTimeout(p.check)
     peers.delete(id)
     p.pc.ontrack=p.pc.onicecandidate=p.pc.onconnectionstatechange=null
     p.pc.close()
@@ -43,9 +45,15 @@ export function createCall(socket,code,update){
     if(peers.has(id))return peers.get(id)
     const pc=new RTCPeerConnection({iceServers:servers})
     const audio=new Audio()
-    audio.autoplay=true;audio.muted=ignored.has(id)
+    audio.volume=volume;audio.autoplay=true;audio.muted=ignored.has(id)
     const p={pc,audio,token,queue:[],chain:Promise.resolve()}
     peers.set(id,p)
+    p.check=setTimeout(()=>{
+      if(session&&peers.get(id)===p&&pc.connectionState!=="connected"){
+        warning="Voice is still connecting. Try another network or rejoin. Some networks require a TURN relay."
+        report()
+      }
+    },15000)
     const signal=data=>{
       if(session&&peers.get(id)===p)send("voiceSignal",{...data,session,to:id,targetSession:token})
     }
@@ -56,6 +64,10 @@ export function createCall(socket,code,update){
       listen(audio)
     }
     pc.onconnectionstatechange=()=>{
+      if(pc.connectionState==="connected"){
+        clearTimeout(p.check)
+        if(warning.startsWith("Voice is still")&&[...peers.values()].every(x=>x.pc.connectionState==="connected"))warning=""
+      }
       if(pc.connectionState==="failed")warning="Voice connection failed. Rejoin or check the relay settings."
       report()
     }
@@ -95,10 +107,12 @@ export function createCall(socket,code,update){
     try{
       if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)
         throw Error("Voice requires a supported browser on HTTPS or localhost.")
-      const media=await navigator.mediaDevices.getUserMedia({video:false,audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+      const media=await navigator.mediaDevices.getUserMedia({video:false,audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:{ideal:1},sampleRate:{ideal:48000},latency:{ideal:0.03}}})
       if(attempt!==request){media.getTracks().forEach(t=>t.stop());return}
       stream=media
-      stream.getAudioTracks()[0].onended=()=>leave()
+      const mic=stream.getAudioTracks()[0]
+      if("contentHint" in mic)mic.contentHint="speech"
+      mic.onended=()=>leave()
       if(!socket.connected)throw Error("Reconnect before joining voice.")
       const response=await socket.timeout(8000).emitWithAck("voiceJoin",{code})
       if(attempt!==request)return
@@ -126,6 +140,10 @@ export function createCall(socket,code,update){
   socket.timeout(5000).emit("voiceList",{code},(err,r)=>{if(active&&!err&&r?.ok&&!session)roster({code,people:r.people})})
   return {
     join,leave,
+    volume(value){
+      volume=Math.max(0,Math.min(1,value))
+      for(const p of peers.values())p.audio.volume=volume
+    },
     mute(){
       const track=stream?.getAudioTracks()[0]
       if(!track)return

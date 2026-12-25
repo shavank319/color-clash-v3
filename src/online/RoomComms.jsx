@@ -6,6 +6,9 @@ import "./RoomComms.css"
 
 export default function RoomComms({room,inMatch=false,target=null}){
   const code=room.code
+  const [volume,setVolume]=useState(1)
+  const [cool,lock]=useState(false)
+  useEffect(()=>{if(cool){const t=setTimeout(()=>lock(false),1250);return ()=>clearTimeout(t)}},[cool])
   const [panel,setPanel]=useState(null)
   const open=panel?.inMatch===inMatch?panel.visible:!inMatch
   const show=visible=>setPanel({inMatch,visible})
@@ -17,6 +20,10 @@ export default function RoomComms({room,inMatch=false,target=null}){
   const [voice,setVoice]=useState({people:[],states:{}})
   const [voiceTab,selectVoice]=useState(false)
   const voiceOnly=inMatch&&voiceTab
+  useEffect(()=>{
+    window.dispatchEvent(new CustomEvent("cc-voice-active",{detail:!!voice.joined}))
+    return ()=>window.dispatchEvent(new CustomEvent("cc-voice-active",{detail:false}))
+  },[voice.joined])
   const call=useRef(null),log=useRef(null)
   useEffect(()=>{
     const controller=createCall(socket,code,setVoice)
@@ -73,11 +80,13 @@ export default function RoomComms({room,inMatch=false,target=null}){
       <div className="comms-head"><strong>Chat &amp; Voice · {code}</strong><button onClick={()=>show(false)}>Close</button></div>
       {(!inMatch||voiceOnly)&&!voice.joined&&!voice.pending&&<><p>Join with your microphone. Other players who join can hear you and may see your network address. Headphones recommended.</p>
       <button id="voice-join" className="join-call" onClick={()=>call.current.join()}>Join voice call</button></>}
+      {voice.joined&&<label className="setting-row">Call volume · {Math.round(volume*100)}%<input type="range" min="0" max="1" step=".05" value={volume} onChange={e=>{const value=Number(e.target.value);setVolume(value);call.current.volume(value)}}/></label>}
+      {inMatch&&!voiceOnly&&<div className="fast-react">{["👏","⚡","🤝","🎯","Well played!"].map(e=><button type="button" key={e} disabled={cool} onClick={()=>{lock(true);socket.emit("react",e)}}>{e}</button>)}</div>}
       {voice.joined&&voice.people.length<2&&<p>Waiting for another player to join voice.</p>}
       {voice.warning&&<div role="alert">{voice.warning} {voice.joined&&<button onClick={()=>call.current.resume()}>Enable audio</button>}</div>}
       {(!inMatch||voiceOnly||voice.joined)&&<div className="comms-members">{room.players.filter(p=>p.id!==socket.id).map(p=>{
         const member=voice.people.find(x=>x.id===p.id)
-        return <div key={p.id}><span>{p.name} <small>{p.offline?"away":member?(member.muted?"muted":voice.states[p.id]||"in voice"):""}</small></span>
+        return <div key={p.id}><span>{p.name} <small>{p.offline?"away":member?(member.muted?"muted":(voice.states[p.id]==="new"?"connecting":voice.states[p.id]||"in voice")):""}</small></span>
         <button onClick={()=>ignore(p.id)}>{hidden.includes(p.id)?"Unhide":"Hide chat & mute"}</button></div>
       })}</div>}
       {(!voiceOnly||voice.joined)&&<>

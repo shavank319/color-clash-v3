@@ -1,11 +1,11 @@
 import {useEffect,useRef,useState} from "react";
 
-let promptEvent;
+let promptEvent=typeof window==="undefined"?null:window.ccInstallPrompt;
 if(typeof window!=="undefined"){
   window.addEventListener("beforeinstallprompt",e=>{
     e.preventDefault();promptEvent=e;window.dispatchEvent(new Event("cc-install"));
   });
-  window.addEventListener("appinstalled",()=>{promptEvent=null;window.dispatchEvent(new Event("cc-install"))});
+  window.addEventListener("appinstalled",()=>{window.ccInstallPrompt=null;promptEvent=null;window.dispatchEvent(new Event("cc-install"))});
 }
 
 export function DeviceSettings({prefs,setPrefs}){
@@ -29,8 +29,12 @@ export function DeviceSettings({prefs,setPrefs}){
   }
   async function install(){
     const event=promptEvent;if(!event)return;
-    promptEvent=null;window.dispatchEvent(new Event("cc-install"));
-    try{await event.prompt();await event.userChoice}catch{setMessage("Use your browser menu to install Color Clash.")}
+    window.ccInstallPrompt=null;promptEvent=null;window.dispatchEvent(new Event("cc-install"));
+    try{
+      await event.prompt()
+      const result=await event.userChoice
+      setMessage(result.outcome==="accepted"?"Installation accepted. Look for Color Clash in your apps.":"Installation cancelled. You can install later from the browser menu.")
+    }catch{setMessage("Use your browser menu to install Color Clash.")}
   }
   return <>
     {device.haptics&&<label className="setting-row"><span><b>Vibration</b><small>Card plays and draws</small></span><input type="checkbox" checked={!!prefs.haptics} onChange={e=>{const haptics=e.target.checked;setPrefs(p=>({...p,haptics}));navigator.vibrate(haptics?18:0)}}/></label>}
@@ -38,7 +42,7 @@ export function DeviceSettings({prefs,setPrefs}){
       {device.fullscreen&&<button type="button" onClick={fullscreen}>{device.active?"Exit fullscreen":"Enter fullscreen"}</button>}
       {device.install&&!device.standalone&&<button type="button" onClick={install}>Install Color Clash</button>}
     </div>
-    {!device.standalone&&!device.install&&<p className="install-help">To install, look for Install app in your browser menu or Share → Add to Home Screen on iPhone.</p>}
+    {device.standalone?<p className="install-help">Running as an app · Online rooms require a connection.</p>:!device.install&&<details className="install-help"><summary>Install on this device</summary><p>Open the HTTPS game link. In Safari on iPhone or iPad, choose Share → Add to Home Screen. In Chrome or Edge, use Install app in the browser menu when available.</p><p>After the first full load you can play locally offline. Launch Online rooms or Join a friend from supported app shortcuts.</p></details>}
     {message&&<p role="status">{message}</p>}
   </>;
 }

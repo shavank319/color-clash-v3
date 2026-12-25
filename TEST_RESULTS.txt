@@ -1,1 +1,71 @@
-V11.2 • 44 tests passed on the release source with available dependencies. Live calls and Render deployment require verification.
+Color Clash V20 | Release checks
+
+Clean production dependency install with npm ci and NODE_ENV=production succeeded.
+Vite production build, offline HTML generation and UI render checks passed.
+The automated suite passed all 48 tests, including a full private cup and restart.
+Browser tests used Chromium on a desktop viewport and an emulated 390px touch screen.
+Verified two-player lobby, cup start, guest join, chat, reactions, volume controls,
+mobile cosmetics, daily claims, friend acceptance, presence, invites and offline fallback.
+WebRTC offer and answer succeeded with simulated microphones. The loopback-only
+environment did not produce a usable media route. Audio delivery remains unverified.
+The connection warning appeared. Check real devices on separate networks with TURN
+as needed. Device installation and production hosting await release verification.
+Lint reported warnings including React hooks and bundled QR library code.
+This is a functional test pass, not an independent security audit.
+
+✔ original synthesizer schedules all 18 effects only after user audio unlock (6.804984ms)
+✔ all sound assets are packaged (10.458767ms)
+✔ browsers without Web Audio fail silently and preserve gameplay (0.773869ms)
+✔ Text chat is player-only, rate limited, bounded and uses the actual sender (439.387047ms)
+✔ Voice requires opt-in from both seats, rejects video, outsiders, stale sessions and spectators (426.83746ms)
+✔ Simulated browser microphone, peer handshake, ICE, mute, leave and permission cancellation over live sockets (321.399037ms)
+✔ Compressed static files match plain responses and retain cache policy (25.312951ms)
+✔ Players can join voice, chat and hang up during an active turn (371.32972ms)
+✔ 108 unique cards; games support 2–10 seats; conserve deck (21.975244ms)
+✔ match color/number; reject invalid or unowned card (2.25979ms)
+✔ Skip and Reverse retain the turn in a two-player match (0.436748ms)
+✔ Reverse changes direction in a three-player game (0.323927ms)
+✔ Draw Two adds two cards and skips target (0.340478ms)
+✔ Wild requires valid chosen color (0.263152ms)
+✔ Draw Four forbidden with matching color and otherwise draws four (0.488755ms)
+✔ Draw adds one and advances turn (0.41153ms)
+✔ Draw pile recycling preserves the discard top (1.437342ms)
+✔ Empty draw pile and no recyclable cards passes turn truthfully (0.588552ms)
+✔ UNO declaration prevents catch penalty after penultimate card (1.188736ms)
+✔ Missed UNO declaration can be caught by opponent; two-card penalty (0.808353ms)
+✔ UNO declaration after the play is allowed before a catch or next move (1.656322ms)
+✔ Winner has zero cards; draw and card moves cannot continue (0.522548ms)
+✔ Final Draw Two still gives the penalty (0.567903ms)
+✔ Each AI difficulty completes test games with card conservation (38.775755ms)
+✔ turn expiration draws exactly one card and advances the turn (1.129735ms)
+✔ new turns are uniquely numbered even after Skip; UNO does not start a new turn (0.297466ms)
+✔ public feedback events identify actual played card and penalty without leaking hidden cards (2.214609ms)
+✔ UNO events are unique, do not advance turn, and final-card feedback is preserved (0.241372ms)
+✔ The Flip forecast matches the next hand, including a wild on the reverse (15.495493ms)
+✔ Large hands can draw past multiple full decks on both sides without elimination (16.38917ms)
+✔ Two online seats see only reverse faces, updated through flip and draw. Spectators see neither hand. (398.477918ms)
+✔ custom deal sizes and limits (2.844867ms)
+✔ XP, streaks and duplicate score prevention (1.839815ms)
+✔ ranked queue, reaction limits, seat recovery, forfeit and spectator privacy (378.90106ms)
+✔ two-client online match: create, join, host-only start, private hands, valid turns, disconnect (16520.972999ms)
+✔ Online invites preserve query parameters and health identifies the build (119.158092ms)
+✔ Navigation prefers current release, falls back offline, leaves sockets alone (6.457852ms)
+✔ Dimension Flip turns every pile over, preserving identifiers and both faces (7.619096ms)
+✔ Chaos attacks stack, reject numbers and collect on timeout, eliminating the victim (1.145716ms)
+✔ AI matches finish without lost cards or eliminated turns across 2, 4, 8 and 10 seats (248.144707ms)
+✔ Private keys, mutual friends, daily rewards, ready checks, QR and bot substitution (3986.232967ms)
+✔ Chaos counter reverses a stack once per player (9.123805ms)
+✔ All special openings give the first seat a legal, mode-specific move (22.883409ms)
+✔ An empty Survival hand triggers a wave, only the last player wins (1.16416ms)
+✔ Cup awards one point per completed match and freezes at the target (21.166544ms)
+✔ App shortcuts stay in scope and offline entry is present (3.724605ms)
+✔ Presence, mutual invites, daily streak, cup roster and protected headers (8691.777201ms)
+✔ Two players complete a private cup, vote and start a fresh series (17195.85821ms)
+ℹ tests 48
+ℹ suites 0
+ℹ pass 48
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 52873.790835

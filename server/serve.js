@@ -2,8 +2,10 @@ import {readFile} from "node:fs"
 import {extname} from "node:path"
 const mime={".mp3":"audio/mpeg",".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".png":"image/png",".webmanifest":"application/manifest+json",".svg":"image/svg+xml"}
 export function serve(req,res){
+  res.setHeader("X-Frame-Options","DENY")
+  res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https: wss:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
   const path=req.url.split("?")[0]
-  res.setHeader("X-Color-Clash-Version","11.2.0")
+  res.setHeader("X-Color-Clash-Version","20.0.0")
   if(path==="/online/"){res.writeHead(308,{Location:req.url.replace("/online/","/online")});res.end();return}
   if(path==="/health"){res.end("OK");return}
   const file=["/","/online"].includes(path)?"/index.html":path

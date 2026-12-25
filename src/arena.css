@@ -78,3 +78,29 @@ summary,.share{cursor:pointer;font-weight:700;color:var(--accent);font-size:.92r
 .talk-entry h2{font-size:1.14rem;color:#8bffdd;margin:0}
 .talk-entry p{margin:4px 0 0;font-size:.85rem;color:#d0ddeb}
 .talk-entry a{background:#7df5d4;padding:10px 16px;border-radius:10px;color:#112326;text-decoration:none;font-weight:800}
+
+/* Private cup standings, player styles and motion */
+.cup-strip{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;padding:14px 18px;border:1px solid #ffce7544;border-radius:16px;background:linear-gradient(112deg,#342534,#20243d 60%,#162d34);margin:10px 0;color:#fff}
+.cup-strip strong{color:#ffd18a;margin-right:auto}
+.cup-strip span{background:#0c102890;border-radius:9px;padding:7px 11px;overflow-wrap:anywhere}
+.cup-strip b{color:#caff66;padding-left:8px}
+.fast-react{display:flex;gap:4px;flex-wrap:wrap}
+.fast-react button{padding:5px 8px}
+:root[data-theme=lagoon]{--felt:#08777e;--bg:#061a23;--surface:#0e2935;--accent:#85f9d8}
+:root[data-theme=ember]{--felt:#9d402c;--bg:#21141b;--surface:#321c26;--accent:#ffca83}
+:root[data-theme=orchid]{--felt:#7f3c8b;--bg:#1b1028;--surface:#2c1a3d;--accent:#f2aaff}
+:root[data-skin=prism] .cc-card{border-color:#dcfaff;box-shadow:inset 0 0 0 2px #fff6,0 3px 10px #56ddff50}
+:root[data-skin=prism] .cc-card:after{content:"";position:absolute;inset:0;background:linear-gradient(130deg,transparent 26%,#fefffb44 42%,#c3fffd22 48%,transparent 65%);pointer-events:none}
+:root[data-skin=ink] .cc-card{border:3px solid #101129;border-radius:6%;box-shadow:0 0 0 1px #fff8,3px 4px 0 #0009}
+:root[data-skin=ink] .cc-card-shape{border-radius:12%;transform:rotate(-8deg)}
+:root[data-skin=foil] .cc-card{border:3px solid #ffc48f;box-shadow:inset 0 0 0 2px #673920aa,0 0 0 1px #a96239,0 6px 14px #0005}
+:root[data-skin=foil] .cc-back{background:repeating-linear-gradient(45deg,#332032 0 6px,#48293a 6px 8px)}
+@media(prefers-reduced-motion:no-preference){
+:root[data-motion=on] .discard-stack .cc-card:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#fff8,transparent 70%);animation:cc-sweep .48s ease-out both;pointer-events:none;z-index:4}
+:root[data-motion=on] .card-control.playable:is(:hover,:focus-visible) .cc-card{animation:cc-tilt .24s ease-out both}
+:root[data-motion=on] .cup-strip b,:root[data-motion=on] .reaction{animation:cc-pop .35s ease-out}
+}
+@keyframes cc-sweep{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+@keyframes cc-tilt{to{transform:perspective(450px) rotateY(-10deg) rotateX(5deg)}}
+@keyframes cc-pop{from{opacity:0;scale:.82}65%{scale:1.07}to{opacity:1;scale:1}}
+@media(prefers-reduced-motion:reduce){.cc-card,.card-control,.discard-stack,.reaction,.seat{animation:none!important;transition:none!important}}

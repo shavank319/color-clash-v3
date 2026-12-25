@@ -60,8 +60,10 @@ export function Settings({ prefs, setPrefs, onClose, sound }) {
     <label className="setting-row"><span><b>Background music</b><small>Changes with the selected deck</small></span><input type="checkbox" checked={prefs.music} onChange={e=>setPrefs(p=>({...p,music:e.target.checked}))}/></label>
     <label className="setting-row volume-row"><span><b>Music volume</b><small>{Math.round(prefs.musicVolume*100)}%</small></span><input type="range" min="0" max="1" step=".05" value={prefs.musicVolume} onChange={e=>setPrefs(p=>({...p,musicVolume:Number(e.target.value)}))} disabled={!prefs.music}/></label>
     <label className="setting-row"><span><b>Animations</b><small>Card effects and victory celebration</small></span><input type="checkbox" checked={prefs.motion} onChange={e=>setPrefs(p=>({...p,motion:e.target.checked}))}/></label>
-    <label className="setting-row"><span><b>Table theme</b><small>Choose your arena</small></span><select value={prefs.theme} onChange={e=>setPrefs(p=>({...p,theme:e.target.value}))}><option value="midnight">Midnight</option><option value="emerald">Emerald</option><option value="violet">Violet</option>{["Neon","Galaxy","Lava","Frost","Royal","Cyber","Ocean"].map(x=><option key={x}>{x}</option>)}{xp>=200&&<option value="sunset">Sunset</option>}</select></label>
+    <label className="setting-row"><span><b>Table theme</b><small>Choose your arena</small></span><select value={prefs.theme} onChange={e=>setPrefs(p=>({...p,theme:e.target.value}))}><option value="lagoon">Lagoon</option><option value="ember">Ember</option><option value="orchid">Orchid</option><option value="midnight">Midnight</option><option value="emerald">Emerald</option><option value="violet">Violet</option>{["Neon","Galaxy","Lava","Frost","Royal","Cyber","Ocean"].map(x=><option key={x}>{x}</option>)}{xp>=200&&<option value="sunset">Sunset</option>}</select></label>
     {xp>=400&&<label className="setting-row">Gold card backs<input type="checkbox" checked={!!prefs.gold} onChange={e=>setPrefs(p=>({...p,gold:e.target.checked}))}/></label>}
+    <label className="setting-row"><span><b>Card skin</b><small>Preview changes at the table</small></span><select value={prefs.skin||"classic"} onChange={e=>setPrefs(p=>({...p,skin:e.target.value}))}><option value="classic">Classic</option><option value="prism">Prism</option><option value="ink">Ink</option><option value="foil">Copper foil</option></select></label>
+    <label className="setting-row"><span><b>Avatar</b><small>Shared when joining a room</small></span><select value={localStorage.getItem("ccAvatar")||""} onChange={e=>{localStorage.setItem("ccAvatar",e.target.value);setPrefs(p=>({...p,avatar:e.target.value}))}}><option value="">Initial</option>{Array.from("🐯🦊🐼👾🦉🦁🐳🐸🦄🐙🦋🦖").map(a=><option key={a}>{a}</option>)}</select></label>
     <DeviceSettings prefs={prefs} setPrefs={setPrefs}/>
     <Button className="btn-wide" onClick={onClose}>Done</Button>
   </Modal>;
@@ -81,11 +83,11 @@ export function HeroCards() {
   </div>;
 }
 export function ScoreList({ scores, loading, error }) {
-  return <div className="score-list">{loading ? <p role="status">Loading scores…</p> : error ? <p role="alert">{error}</p> : scores?.length ? scores.map((entry,i)=><div className="score-row" key={entry.name}><span className="score-rank">{i+1}</span><b>{entry.name}</b><span>{entry.rating!=null?entry.rating+" pts":entry.wins+(entry.wins===1?" win":" wins")}</span></div>) : <p>No completed matches yet.</p>}</div>;
+  return <div className="score-list">{loading ? <p role="status">Loading scores…</p> : error ? <p role="alert">{error}</p> : scores?.length ? scores.map((entry,i)=><div className="score-row" key={i+entry.name}><span className="score-rank">{i+1}</span><b>{entry.name}</b><span>{entry.rating!=null?entry.rating+" pts":entry.wins+(entry.wins===1?" win":" wins")}</span></div>) : <p>No completed matches yet.</p>}</div>;
 }
-export function PlayerSeat({ limit, name, count, active, bot, you, index, effect }) {
+export function PlayerSeat({ avatar, limit, name, count, active, bot, you, index, effect }) {
   return <div data-seat={index} className={`seat ${active ? "active" : ""} ${effect?"seat-effect":""}`} aria-label={`${name}, ${count} cards${active?", current turn":""}`}>
-    <div className="seat-avatar">{bot ? "AI" : name?.slice(0,1).toUpperCase() || "?"}</div>
+    <div className="seat-avatar">{bot ? "AI" : avatar || name?.slice(0,1).toUpperCase() || "?"}</div>
     <div className="seat-info"><span className="seat-name">{name}{you ? " (you)" : ""}</span><span className="seat-count"><b>{count}</b> {count===1?"card":"cards"}{count===1 && <span className="uno-label"> · UNO!</span>}</span>{limit>0&&count>0&&<meter className="danger-meter" min={0} max={limit} value={count} low={limit*.5} high={limit*.8} optimum={1} aria-label={"Knockout at "+limit}/>}</div>
     {effect && <span key={effect.id} className={`seat-callout effect-${effect.kind}`} aria-hidden="true">{effect.label}</span>}
   </div>;
@@ -135,8 +137,16 @@ export function TurnClock({ duration=TURN_DURATION_MS, deadline, clockOffset = 0
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (deadline == null) return;
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
+    let timer
+    function sync(){
+      clearInterval(timer)
+      if(document.hidden)return
+      setNow(Date.now())
+      timer=setInterval(()=>setNow(Date.now()),200)
+    }
+    sync()
+    document.addEventListener("visibilitychange",sync)
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",sync)}
   }, [deadline]);
   if (deadline == null) return null;
   const remaining = Math.min(duration, Math.max(0, deadline - now - clockOffset));
@@ -238,7 +248,7 @@ export function GameBoard({ commsRef, rules={}, duration, replayLabel, event, mo
       {notice && <div className="notice" role="status">{notice}</div>}
       {rules.mode==="Dimension Flip"&&!over&&seat>=0&&seat!=null&&<FlipTable rules={rules} names={names} seat={seat} hand={hand} top={top} currentColor={currentColor} current={current} direction={direction} canInteract={canInteract}/>}
       <Table key={String(rules.dark)} landing={flights.some(f=>!!f.card)} effect={motion&&event? <ActionBurst key={event.id} event={event}/>:null} discard={top} currentColor={currentColor} drawCount={drawCount} direction={direction} onDraw={onDraw} canDraw={canInteract && !over}>
-        {names.map((n,i)=><PlayerSeat limit={rules.limit} key={i} index={i} effect={motion?actionEffect(event,i):null} name={rules.out?.includes(i)?"OUT · "+n:n} count={counts[i]} active={!over && i===current} bot={bots?.[i]} you={seat===i}/>)}
+        {names.map((n,i)=><PlayerSeat avatar={rules.avatars?.[i]||(i===seat?localStorage.getItem("ccAvatar"):null)} limit={rules.limit} key={i} index={i} effect={motion?actionEffect(event,i):null} name={rules.out?.includes(i)?"OUT · "+n:n} count={counts[i]} active={!over && i===current} bot={bots?.[i]} you={seat===i}/>)}
       </Table>
       {over ? <Victory replayLabel={replayLabel} winner={names[winner]} names={names} counts={counts} isYou={isYouWinner} onReplay={onReplay} onExit={onExit} waitingReplay={waitingReplay}/> : <Hand commsRef={commsRef} rules={rules} hand={hand} top={top} currentColor={currentColor} canInteract={canInteract} onCard={(card,element)=>{if(canInteract&&canPlay(card,hand,top,currentColor,rules))remember(card,element);onCard(card)}} selected={selected} onChoose={onChoose} onCancel={onCancel} onDraw={onDraw} canCall={canCall} onCall={onCall} canCatch={canCatch} onCatch={onCatch} heading={heading} waiting={waiting}/>}
     </main>

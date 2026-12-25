@@ -1,5 +1,6 @@
 import {installComms,exitVoice} from "./comms.js"
-import {install,award} from "./accounts.js"
+import {newCup,finishRound} from "./cup.js"
+import {install,award,social} from "./accounts.js"
 import {modes,visibleBacks} from "../src/game/modes.js"
 import {takeAiTurn} from "../src/game/ai.js"
 import QRCode from "./qr/index.js"
@@ -54,7 +55,9 @@ function begin(room){
 function seatPlayer(socket,name){
   const token=randomUUID();
   socket.emit("ticket",token);
-  return {id:socket.id,name:socket.data.handle||cleanName(name),handle:socket.data.handle,token,identity:identityOf(socket)};
+  const choice=socket.handshake.auth.avatar
+  const avatar=["🐯","🦊","🐼","👾","🦉","🦁","🐳","🐸","🦄","🐙","🦋","🦖"].includes(choice)?choice:null
+  return {id:socket.id,avatar,name:socket.data.handle||cleanName(name),handle:socket.data.handle,token,identity:identityOf(socket)};
 }
 function queueFor(socket,data,ack){
   if(currentRoom(socket)||queue.has(socket.id))return reply(ack,{ok:false,error:"Already in a room or queue."});
@@ -90,6 +93,7 @@ if (scoreFile) {
 function recordResult(room) {
   if (room.game.winner === null || room.scoreRecorded) return;
   room.scoreRecorded = true;
+  if(room.cup){finishRound(room);sendRoomUpdate(io,room)}
   try{award(room)}catch{console.error("Could not store account result")}
   rate(room,room.game.winner);
   const name = room.players[room.game.winner].name;
@@ -140,11 +144,11 @@ function seatOf(room, socketId) {
 // The room information that every player in the room receives.
 function roomView(room) {
   return {
-    mode:room.mode,seconds:room.seconds??15,size:room.size||7,listed:!!room.listed,code: room.code,ranked:!!room.ranked,quick:!!room.quick,votes:[...(room.votes||[])],
+    cup:room.cup||null,mode:room.mode,seconds:room.seconds??15,size:room.size||7,listed:!!room.listed,code: room.code,ranked:!!room.ranked,quick:!!room.quick,votes:[...(room.votes||[])],
     players: room.players.map((p, seat) => ({
       id: p.id,
       seat,ready:p.ready!==false,offline:!!p.away,
-      name: p.name,
+      avatar:p.avatar,name: p.name,
       isHost: p.id === room.hostId,
     })),
   };
@@ -168,7 +172,7 @@ function gameViewFor(room, seat) {
   const game = room.game;
   return {
     seat,usedCounter:game.usedCounter,mode:game.mode,dark:game.dark,debt:game.debt,limit:game.limit,out:game.out,
-    names: room.players.map((p) => p.name),
+    avatars:room.players.map(p=>p.avatar),names: room.players.map((p) => p.name),
     matchId:room.matchId, ranked:!!room.ranked,
     myHand: game.hands[seat]??[],
     opponentBacks:visibleBacks(game,seat),
@@ -273,6 +277,7 @@ function leaveCurrentRoom(io, socket) {
   clearTimeout(leaver.timer);
   if(room.ranked&&room.game?.winner===null)rate(room,1-seatOf(room,socket.id));
   room.votes=new Set();
+  if(room.cup)room.cup=newCup(room.cup.target);
   room.players = room.players.filter((p) => p.id !== socket.id);
 
   if (room.players.length === 0) {
@@ -323,11 +328,12 @@ io.on("connection", (socket) => {
 
   let packets=0,signals=0,windowStart=Date.now();
   socket.use(([_event,...args],next)=>{
+    if(typeof _event!=="string")return;
     if(Date.now()-windowStart>1000){signals=packets=0;windowStart=Date.now()}
     if(_event==="voiceSignal"?++signals>120:++packets>35)return reply(args.at(-1),{ok:false,error:"Slow down."});
     next();
   });
-  install(socket);
+  install(socket);social(socket,currentRoom);
   installComms(io,socket,currentRoom);
   socket.on("publicRooms",(_,ack)=>{
     const open=[]
@@ -368,7 +374,7 @@ io.on("connection", (socket) => {
   });
   socket.on("watch",(data,ack)=>{
     const room=rooms.get(String(typeof data?.code==="string"?data.code:"").toUpperCase());
-    if(!room||room.quick||currentRoom(socket))return reply(ack,{ok:false,error:"Room unavailable."});
+    if(!room||room.quick||room.cup||currentRoom(socket))return reply(ack,{ok:false,error:"Room unavailable."});
     queue.delete(socket.id);socket.join(room.code);socket.join("watch-"+room.code);
     socket.data.roomCode=room.code;socket.data.watching=true;
     reply(ack,{ok:true});socket.emit("roomUpdate",roomView(room));
@@ -376,16 +382,20 @@ io.on("connection", (socket) => {
   });
   socket.on("react",(emoji,ack)=>{
     const room=currentRoom(socket),p=room?.players.find(x=>x.id===socket.id);
-    if(!p||!["👏","🔥","😂","😮","💚","Good game!","Nice move!","One more?"].includes(emoji)||Date.now()-(p.lastReaction||0)<1200)return reply(ack,{ok:false,error:"Please wait before reacting."});
+    if(!p||!["👏","🔥","😂","😮","💚","Good game!","Nice move!","One more?","⚡","🤝","🎯","Well played!"].includes(emoji)||Date.now()-(p.lastReaction||0)<1200)return reply(ack,{ok:false,error:"Please wait before reacting."});
     p.lastReaction=Date.now();io.to(room.code).emit("reaction",{name:p.name,emoji});reply(ack,{ok:true});
   });
   socket.on("vote",(_,ack)=>{
     const room=currentRoom(socket),seat=room?seatOf(room,socket.id):-1;
     if(seat<0||room.game?.winner==null||room.players.some(p=>p.away))return reply(ack,{ok:false,error:"Wait for the other players."});
     room.votes.add(seat);reply(ack,{ok:true});
-    if(room.votes.size===room.players.length)begin(room);else sendRoomUpdate(io,room);
+    if(room.votes.size===room.players.length){if(room.cup?.champion!=null)room.cup=newCup(room.cup.target);begin(room)}else sendRoomUpdate(io,room);
   });
-  socket.on("ladder",(_,ack)=>reply(ack,{ok:true,scores:[...ladder.values()].sort((a,b)=>b.rating-a.rating).slice(0,10),mine:ladder.get(identityOf(socket))?.rating??1000}));
+  socket.on("ladder",(_,ack)=>{
+    const id=identityOf(socket),mine=ladder.get(id)
+    const ranking=[...ladder.values()].sort((a,b)=>b.rating-a.rating||b.wins-a.wins)
+    reply(ack,{ok:true,scores:ranking.slice(0,20),mine:mine?.rating??1000,position:mine?ranking.indexOf(mine)+1:null,total:ranking.length})
+  });
   socket.on("getLeaderboard", (_data, ack) => {
     const top = [...scores.values()].sort((a,b) => b.wins - a.wins || a.name.localeCompare(b.name)).slice(0,10);
     reply(ack, { ok: true, scores: top });
@@ -395,8 +405,9 @@ io.on("connection", (socket) => {
     leaveCurrentRoom(io, socket);
 
     const code = makeRoomCode();
+    const cup=newCup(data?.cup)
     const room = {
-      code,mode:deckOf(data),listed:data?.listed===true,
+      code,mode:deckOf(data),cup,listed:!cup&&data?.listed===true,
       size:[5,7,9].includes(data?.size)?data.size:7,
       seconds:[0,5,10,15,20,30,60].includes(data?.seconds)?data.seconds:15,
       hostId: socket.id,
@@ -433,6 +444,7 @@ io.on("connection", (socket) => {
         error: "A game is in progress. Wait for it to finish.",
       });
     }
+    if(room.cup&&room.game)return reply(ack,{ok:false,error:"This cup has started."});
     if(socket.data.handle&&room.players.some(p=>p.handle===socket.data.handle))return reply(ack,{ok:false,error:"This account already has a seat."});
     if (room.players.length >= MAX_PLAYERS) {
       return reply(ack, { ok: false, error: "That room is full." });
@@ -532,7 +544,7 @@ io.on("connection", (socket) => {
     const room=currentRoom(socket),p=room?.players.find(x=>x.id===socket.id);
     if(p&&socket.handshake.auth.recover===true){
       p.away=true;cover(room);sendRoomUpdate(io,room);
-      p.timer=setTimeout(()=>{if(p.away&&p.id===socket.id)leaveCurrentRoom(io,socket)},30000);
+      p.timer=setTimeout(()=>{if(p.away&&p.id===socket.id)leaveCurrentRoom(io,socket)},room.game?30000:120000);
     }else leaveCurrentRoom(io, socket);
     console.log(`Disconnected: ${socket.id}`);
   });

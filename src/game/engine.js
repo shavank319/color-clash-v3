@@ -1,4 +1,5 @@
-import { buildDeck, shuffle } from "./deck.js";
+import {extraFlipDeck,openingDeck,turnOver,attacks} from "./modes.js";
+import { shuffle } from "./deck.js";
 import { dealGame } from "./deal.js";
 import { drawCards } from "./draw.js";
 
@@ -18,17 +19,20 @@ export function playerName(index) {
 
 // A short description for messages, such as "Red 7" or "Wild Draw Four".
 export function describeCard(card) {
+  const labelFor={flip:"Flip",swap:"Swap",eclipse:"Eclipse"}
   if (card.type === "wild") return "Wild";
   if (card.type === "wild4") return "Wild Draw Four";
   const name = card.color.charAt(0).toUpperCase() + card.color.slice(1);
-  const label = card.type === "reverse" ? "Reverse" : card.value;
+  const label = card.type === "reverse" ? "Reverse" : labelFor[card.type]||card.value;
   return `${name} ${label}`;
 }
 
 // Checks whether a card can be played. It matches if it has the current colour
 // or the same number or symbol as the top card. Wilds are always allowed,
 // except Wild Draw Four when the hand has a card of the current colour.
-export function canPlay(card, hand, topCard, currentColor) {
+export function canPlay(card, hand, topCard, currentColor, state={}) {
+  if(state.debt)return !!attacks[card.type] || (state.mode==="Chaos" && card.type==="reverse" && !state.usedCounter?.includes(state.currentPlayer));
+  if(state.limit && card.type==="wild4")return true;
   if (card.type === "wild") return true;
   if (card.type === "wild4") return !hand.some((c) => c.color === currentColor);
   return card.color === currentColor || card.value === topCard.value;
@@ -37,7 +41,12 @@ export function canPlay(card, hand, topCard, currentColor) {
 // The seat that is `steps` places away from the current player, in the current direction.
 function seatAfter(state, steps = 1) {
   const n = state.numPlayers;
-  return (((state.currentPlayer + state.direction * steps) % n) + n) % n;
+  let i=state.currentPlayer;
+  while(steps>0){
+    i=(i+state.direction+n)%n;
+    if(!state.out?.includes(i))steps--;
+  }
+  return i;
 }
 
 // Moves play on by `steps` seats.
@@ -48,6 +57,11 @@ function endTurn(state, steps = 1) {
 // Gives `count` cards from the draw pile to one player.
 function giveCards(state, playerIndex, count) {
   const result = drawCards(state.drawPile, state.discardPile, count);
+  if(state.mode==="Dimension Flip" && result.drawn.length<count){
+    const more=drawCards(extraFlipDeck(state,result.drawn,result.discardPile),result.discardPile,count-result.drawn.length)
+    result.drawn.push(...more.drawn)
+    result.drawPile=more.drawPile
+  }
   const hands = state.hands.map((hand, i) =>
     i === playerIndex ? [...hand, ...result.drawn] : hand,
   );
@@ -62,7 +76,7 @@ function giveCards(state, playerIndex, count) {
 // Declare UNO in advance with two cards, or while an unchallenged one-card
 // warning is active. Any other player may catch the omission until the next move.
 export function callUno(state, player) {
-  if (state.winner !== null || !state.hands[player]) return state;
+  if (state.winner !== null || !state.hands[player] || state.out?.includes(player)) return state;
   if (state.unoPending === player && state.hands[player].length === 1) {
     return { ...state, unoPending: null, lastEvent: event(state, "uno", {actor:player}), lastAction: `${playerName(player)} called UNO!` };
   }
@@ -74,7 +88,7 @@ export function callUno(state, player) {
 
 export function catchUno(state, player) {
   const offender = state.unoPending;
-  if (state.winner !== null || offender == null || offender === player || !state.hands[player]) return state;
+  if (state.winner !== null || offender == null || offender === player || !state.hands[player] || state.out?.includes(player)) return state;
   const before = state.hands[offender].length;
   const next = giveCards(state, offender, 2);
   const drawn = next.hands[offender].length - before;
@@ -88,6 +102,22 @@ export function catchUno(state, player) {
 // Applies what a played card does, then moves the turn on.
 // Returns the new state and a note for the status message.
 function applyEffect(state, card) {
+  if(state.mode==="Chaos" && state.debt && card.type==="reverse"){
+    const counter={...state,direction:-state.direction,usedCounter:[...(state.usedCounter||[]),state.currentPlayer]}
+    return {state:endTurn(counter),note:"Counter! The stack reverses."}
+  }
+  if(state.limit && attacks[card.type]){
+    const debt=state.debt+attacks[card.type];
+    return {state:endTurn({...state,debt}),note:"Stack an attack or draw "+debt+"."};
+  }
+  if(card.type==="flip")return {state:endTurn(turnOver(state)),note:state.dark?"Light restored.":"Shadow activated."};
+  if(card.type==="eclipse")return {state:endTurn(state,state.numPlayers),note:"Eclipse! Play again."};
+  if(card.type==="shadow")return {state:endTurn(giveCards(state,seatAfter(state),3),2),note:"Draw three and skip."};
+  if(card.type==="swap"){
+    const a=state.currentPlayer,b=seatAfter(state),hands=state.hands.slice();
+    [hands[a],hands[b]]=[hands[b],hands[a]];
+    return {state:endTurn({...state,hands,unoPending:state.unoPending===a?b:null}),note:"Hands exchanged with "+playerName(b)+"."};
+  }
   switch (card.type) {
     case "skip": {
       const skipped = seatAfter(state, 1);
@@ -98,7 +128,7 @@ function applyEffect(state, card) {
     }
     case "reverse": {
       const flipped = { ...state, direction: -state.direction };
-      if (state.numPlayers === 2) {
+      if (state.numPlayers - (state.out?.length||0) === 2) {
         return {
           state: endTurn(flipped, 2),
           note: "Reverse acts as Skip with two players.",
@@ -137,7 +167,7 @@ export function playCard(state, cardId, chosenColor = null) {
   const card = hand.find((c) => c.id === cardId);
   const top = state.discardPile[state.discardPile.length - 1];
 
-  if (!card || !canPlay(card, hand, top, state.currentColor)) return state;
+  if (!card || !canPlay(card, hand, top, state.currentColor,state)) return state;
 
   const isWild = card.type === "wild" || card.type === "wild4";
   if (isWild && !COLORS.includes(chosenColor)) return state;
@@ -160,8 +190,31 @@ export function playCard(state, cardId, chosenColor = null) {
     amount: target !== null ? result.hands[target].length - state.hands[target].length : 0,
     uno: newHand.length === 1 && state.unoCalledBy === player,
   });
+  if(newHand.length===0 && state.mode==="Survival"){
+    // No instant wins. Resolve a finishing attack first, then hit all rivals.
+    let wave=giveCards({...played,debt:0,unoPending:null,out:[...state.out]},player,3)
+    const targetSeat=seatAfter(played)
+    const bonus=(state.debt||0)+(attacks[card.type]||0)
+    const knocked=[]
+    for(let i=0;i<state.numPlayers;i++){
+      if(i===player||wave.out.includes(i))continue
+      const hit=4+(i===targetSeat?bonus:0)
+      wave=giveCards(wave,i,Math.min(hit,wave.limit-wave.hands[i].length))
+      if(wave.hands[i].length>=wave.limit){
+        wave.drawPile=shuffle([...wave.drawPile,...wave.hands[i]])
+        wave.hands[i]=[]
+        wave.out.push(i)
+        knocked.push(playerName(i))
+      }
+    }
+    const result=endTurn(wave)
+    if(wave.out.length===state.numPlayers-1)result.winner=player
+    return {...result,lastEvent:{...publicPlay(result),kind:"wave",target:null,amount:0},
+      lastAction:playerName(player)+" launches a +4 wave and refills to 3."+(knocked.length?" Out: "+knocked.join(", ")+".":"")}
+  }
   if (newHand.length === 0) {
-    const result = (card.type === "draw2" || card.type === "wild4") ? giveCards(played, seatAfter(played, 1), card.type === "draw2" ? 2 : 4) : played;
+    const amount=attacks[card.type] || (card.type==="shadow"?3:0);
+    const result=amount?giveCards({...played,debt:0},seatAfter(played),amount+(state.debt||0)):played;
     return {
       ...result,
       lastEvent: publicPlay(result),
@@ -185,7 +238,21 @@ export function drawForCurrentPlayer(state) {
   if (state.winner !== null) return state;
 
   const player = state.currentPlayer;
-  const drawn = giveCards(state, player, 1);
+  const drawn = giveCards(state, player, state.limit?Math.min(state.debt||1,state.limit-state.hands[player].length):1);
+  if(state.limit){
+    const count=drawn.hands[player].length;
+    const lost=count>=state.limit;
+    const out=lost?[...state.out,player]:state.out;
+    const next=endTurn({...drawn,out,debt:0,unoPending:null,unoCalledBy:null});
+    if(lost){
+      next.drawPile=shuffle([...next.drawPile,...next.hands[player]]);
+      next.hands[player]=[];
+      if(out.length===state.numPlayers-1)next.winner=next.currentPlayer;
+    }
+    const amount=count-state.hands[player].length;
+    return {...next,turnNumber:state.turnNumber+1,lastEvent:event(state,"draw",{actor:player,target:player,amount}),
+      lastAction:playerName(player)+" drew "+amount+(lost?" and was knocked out!":".")};
+  }
   return {
     ...endTurn(drawn, 1),
     lastEvent: event(state, "draw", {actor:player,target:player,amount:drawn.hands[player].length-state.hands[player].length}),
@@ -206,18 +273,23 @@ export function expireTurn(state) {
 }
 
 // Starts a new game: deals the hands, then applies the first card's effect.
-export function createGame(numPlayers, size=7) {
+export function createGame(numPlayers, size=7, mode="Classic") {
   if(![5,7,9].includes(size))throw new RangeError("Choose 5, 7 or 9 cards");
   if (!Number.isInteger(numPlayers) || numPlayers < 2 || numPlayers > 10) {
     throw new RangeError("Color Clash supports 2–10 players.");
   }
-  const { hands, drawPile, discardPile } = dealGame(
-    shuffle(buildDeck()),
-    numPlayers,size,
-  );
+  const {pool,first,top,type}=openingDeck(mode)
+  let deal
+  if(first){
+    const hands=Array.from({length:numPlayers},(_,i)=>[i===0?first:pool.splice(pool.findIndex(c=>c.type===type),1)[0]])
+    for(let j=1;j<size;j++)for(const hand of hands)hand.push(pool.pop())
+    deal={hands,drawPile:pool,discardPile:[top]}
+  }else deal=dealGame(pool,numPlayers,size)
+  const {hands,drawPile,discardPile}=deal
   const start = discardPile[discardPile.length - 1];
 
   const base = {
+    mode,dark:false,out:[],debt:0,limit:mode==="Survival"?12:mode==="Chaos"?18:0,
     numPlayers,
     hands,
     drawPile,
@@ -233,9 +305,9 @@ export function createGame(numPlayers, size=7) {
     unoCalledBy: null,
   };
 
-  const { state, note } = applyEffect(base, start);
+  const { state, note } = ["flip","swap","blast","nova"].includes(start.type)?{state:endTurn(base),note:""}:applyEffect(base, start);
   return {
     ...state,
-    lastAction: ["Game started.", note].filter(Boolean).join(" "),
+    lastAction: ({"Dimension Flip":"Play the first ↻ card to switch to Shadow.",Chaos:"Play +5 to start a stack. Counter or collect it.",Survival:"Play +2 to attack. Last player standing wins."})[mode]||["Game started.", note].filter(Boolean).join(" "),
   };
 }

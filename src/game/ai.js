@@ -35,7 +35,7 @@ function bestColour(hand) {
 function playableCards(state) {
   const hand = state.hands[state.currentPlayer];
   const top = state.discardPile[state.discardPile.length - 1];
-  return hand.filter((card) => canPlay(card, hand, top, state.currentColor));
+  return hand.filter((card) => canPlay(card, hand, top, state.currentColor,state));
 }
 
 // Total cards held by every player except seat `me`.
@@ -64,7 +64,7 @@ function mediumPriority(card) {
     case "wild":
       return -2; // a last resort
     default:
-      return Number(card.value); // number cards: highest first
+      return card.type==="number"?Number(card.value):card.type==="swap"?5:22; // number cards: highest first
   }
 }
 
@@ -92,9 +92,17 @@ function scoreHard(before, after, me, card) {
   // Count the cards we could play on our next turn. The small weight means it only breaks close calls.
   const hand = after.hands[me];
   const playableNext = hand.filter((c) =>
-    canPlay(c, hand, card, after.currentColor),
+    canPlay(c, hand, after.discardPile.at(-1), after.currentColor,after),
   ).length;
   score += playableNext;
+  if(card.type==="flip"){
+    // Evaluate only the next seat's already visible reverse faces.
+    const rival=before.hands[after.currentPlayer].map(c=>c.back)
+    const replies=rival.filter(c=>canPlay(c,rival,card.back,after.currentColor)).length
+    if(!replies)score+=10
+    else if(rival.length===1)score-=80
+    else score-=replies*2
+  }
 
   return score;
 }
@@ -119,7 +127,21 @@ function chooseHard(state, options) {
   return best;
 }
 
-const CHOOSERS = { easy: chooseEasy, medium: chooseMedium, hard: chooseHard };
+function personality(type){
+ return (state,options)=>{
+  const hand=state.hands[state.currentPlayer]
+  const best=bestColour(hand)
+  const score=c=>{
+    const attack=({blast:5,nova:8,draw2:2,wild4:4,shadow:3,skip:1})[c.type]||0
+    if(type==="aggressive")return attack*10+mediumPriority(c)
+    if(type==="defensive")return c.type==="number"?30+Number(c.value):-attack
+    return (c.color===best?10:0)+mediumPriority(c)-state.discardPile.filter(x=>x.color===c.color).length*.3
+  }
+  const card=options.slice().sort((a,b)=>score(b)-score(a))[0]
+  return {cardId:card.id,colour:isWild(card)?best:null}
+ }
+}
+const CHOOSERS = {aggressive:personality("aggressive"),defensive:personality("defensive"),strategic:personality("strategic"),random:(s,o)=>pickRandom([chooseEasy,chooseHard,chooseMedium])(s,o),expert:(s,o)=>o.some(c=>c.type==="swap")&&s.hands[s.currentPlayer].length<4&&o.some(c=>c.type!=="swap")?chooseHard(s,o.filter(c=>c.type!=="swap")):chooseHard(s,o), easy: chooseEasy, medium: chooseMedium, hard: chooseHard };
 
 // Makes one move for the current player (an AI seat). Returns the updated game state.
 // If the AI has no legal card, it draws instead.
@@ -129,6 +151,7 @@ export function takeAiTurn(state, difficulty = "easy") {
   if (state.unoPending != null && state.unoPending !== state.currentPlayer) {
     state = catchUno(state, state.currentPlayer);
   }
+  if(state.winner!==null)return state;
   const options = playableCards(state);
   if (options.length === 0) return drawForCurrentPlayer(state);
 

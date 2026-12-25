@@ -18,6 +18,13 @@ self.addEventListener("fetch",event=>{
   const page=r.mode==="navigate"&&["/","/online","/index.html"].includes(url.pathname);
   if(!page&&!FILES.includes(url.pathname))return;
   event.respondWith((async()=>{
+    // Check for a release on navigation, retaining the last installed offline shell.
+    if(page){
+      try{
+        const live=await fetch(r,{cache:"no-store"});
+        if(live.ok)return live;
+      }catch{ /* Offline */ }
+    }
     const cache=await caches.open(CACHE);
     return await cache.match(page?"/index.html":url.pathname)||fetch(r);
   })());

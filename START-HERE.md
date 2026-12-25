@@ -1,0 +1,1 @@
+See DEPLOY.md for the existing Render service. For Windows local play, run Start-Color-Clash.cmd and use http://localhost:3012. For offline HTML files run node standalone.mjs after npm ci --include=dev.

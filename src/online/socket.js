@@ -2,7 +2,7 @@ import { io } from "socket.io-client";
 
 // Vercel serves the SPA; deploy the persistent Socket.IO process separately.
 export const serverUrl = import.meta.env.VITE_SOCKET_URL?.trim()
-  || (import.meta.env.DEV ? "http://localhost:3001" : (typeof window!=="undefined"?window.location.origin:""));
+  || (import.meta.env.DEV ? "http://localhost:3012" : (typeof window!=="undefined"?window.location.origin:""));
 export const socket = io(serverUrl || undefined, {
   auth: cb=>{
     let identity=localStorage.getItem("ccDevice");
@@ -10,7 +10,7 @@ export const socket = io(serverUrl || undefined, {
       identity=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
       localStorage.setItem("ccDevice",identity);
     }
-    cb({identity,recover:true});
+    cb({identity,recover:true,key:localStorage.getItem("ccAccess")});
   },
   autoConnect: false,
   timeout: 8000,

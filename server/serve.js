@@ -1,14 +1,28 @@
-import {readFile} from 'node:fs';
-import {extname} from 'node:path';
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json','.svg':'image/svg+xml'};
+import {readFile} from "node:fs"
+import {extname} from "node:path"
+const mime={".mp3":"audio/mpeg",".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".png":"image/png",".webmanifest":"application/manifest+json",".svg":"image/svg+xml"}
 export function serve(req,res){
-  const path=req.url.split('?')[0];
-  if(path==='/health'){res.end('OK');return}
-  const file=['/','/online'].includes(path)?'/index.html':path;
-  if(!/^\/(assets\/)?[a-zA-Z0-9_.-]+$/.test(file)||!mime[extname(file)]){res.writeHead(404);res.end();return}
-  readFile('dist'+file,(err,data)=>{
-    if(err){res.writeHead(404);res.end('Run npm run build first');return}
-    res.writeHead(200,{'Content-Type':mime[extname(file)],'X-Content-Type-Options':'nosniff','Cache-Control':file.startsWith('/assets/')?'public,max-age=31536000,immutable':'no-cache'});
-    res.end(data);
-  });
+  const path=req.url.split("?")[0]
+  res.setHeader("X-Color-Clash-Version","11.2.0")
+  if(path==="/online/"){res.writeHead(308,{Location:req.url.replace("/online/","/online")});res.end();return}
+  if(path==="/health"){res.end("OK");return}
+  const file=["/","/online"].includes(path)?"/index.html":path
+  const type=extname(file)
+  if(!/^\/(assets\/)?[a-zA-Z0-9_.-]+$/.test(file)||!mime[type]){res.writeHead(404);res.end();return}
+  const compressible=[".html",".js",".css",".svg",".webmanifest"].includes(type)
+  const useGzip=compressible&&(req.headers["accept-encoding"]||"").split(",").some(t=>/^gzip(?:\s*;\s*q=(?!0(?:\.0+)?$)[.\d]+)?$/i.test(t.trim()))
+  function send(gzip){
+    readFile("dist"+file+(gzip?".gz":""),(err,data)=>{
+      if(err&&gzip)return send(false)
+      if(err){res.writeHead(404);res.end("Run npm run build first");return}
+      if(compressible)res.setHeader("Vary","Accept-Encoding")
+      if(gzip)res.setHeader("Content-Encoding","gzip")
+      res.writeHead(200,{"Content-Type":mime[type],"Content-Length":data.length,
+        "X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin",
+        "Permissions-Policy":"camera=(), microphone=(self)",
+        "Cache-Control":file.startsWith("/assets/")?"public,max-age=31536000,immutable":"no-cache"})
+      res.end(req.method==="HEAD"?undefined:data)
+    })
+  }
+  send(useGzip)
 }

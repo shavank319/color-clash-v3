@@ -40,18 +40,10 @@ test("original synthesizer schedules all 18 effects only after user audio unlock
   audio.configure({},true);assert.equal(audio.play("wild"),true);
   audio.dispose();assert.equal(audio.play("draw"),false);assert.equal(await audio.unlock(),false);
 });
-test("music is opt-in, stops scheduling when disabled or hidden, and is cleaned up",async()=>{
-  const intervals=new Set();
-  const timers={setInterval(fn){intervals.add(fn);return fn},clearInterval(fn){intervals.delete(fn)}};
-  const audio=createSoundEngine(FakeContext,timers);
-  await audio.unlock();assert.equal(intervals.size,0);
-  audio.configure({music:true});assert.equal(intervals.size,1);
-  audio.configure({},false);assert.equal(intervals.size,0);
-  audio.configure({},true);assert.equal(intervals.size,1);
-  audio.configure({music:false});assert.equal(intervals.size,0);
-  audio.configure({music:true});assert.equal(intervals.size,1);
-  audio.dispose();assert.equal(intervals.size,0);
-});
+test("all sound assets are packaged",async()=>{
+ const {stat}=await import("node:fs/promises")
+ for(const kind of ["mix","fx"])for(let i=0;i<3;i++)assert.ok((await stat("public/"+kind+i+".mp3")).size>2000)
+})
 test("browsers without Web Audio fail silently and preserve gameplay",async()=>{
   const audio=createSoundEngine(undefined);
   assert.equal(await audio.unlock(),false);

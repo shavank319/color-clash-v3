@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import "./arena.css";
 
 const App = lazy(() => import("./App.jsx"));
 const OnlineLobby = lazy(() => import("./online/OnlineLobby.jsx"));

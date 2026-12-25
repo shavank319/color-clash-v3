@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSoundEngine } from "./audio.js";
 
+function playClip(pool,clip,volume){
+  if(!pool[clip])pool[clip]=new Audio("/fx"+clip+".mp3")
+  const a=pool[clip]
+  a.currentTime=0
+  a.volume=volume
+  a.play().catch(()=>{})
+}
+
 const defaults={haptics:false,sound:true,sfxVolume:.65,music:false,musicVolume:.24,motion:true,theme:"midnight"};
 export function usePreferences() {
   const [prefs, setPrefs] = useState(() => {
@@ -16,7 +24,21 @@ export function usePreferences() {
   return [prefs, setPrefs];
 }
 
-export function useGameAudio(prefs) {
+export function useGameAudio(prefs,mode,dark) {
+  const live=useRef(prefs);
+  useEffect(()=>{live.current=prefs},[prefs]);
+  const track=mode==="Dimension Flip"?(dark?2:1):["Chaos","Survival"].includes(mode)?2:0;
+  const player=useRef(null);
+  useEffect(()=>{
+    if(!prefs.music)return;
+    const a=new Audio("/mix"+track+".mp3");
+    player.current=a;a.loop=true;a.volume=live.current.musicVolume;
+    const resume=()=>{if(document.hidden)a.pause();else if(a.paused)a.play().catch(()=>{})};
+    resume();document.addEventListener("visibilitychange",resume);window.addEventListener("pointerdown",resume);
+    return ()=>{a.pause();player.current=null;document.removeEventListener("visibilitychange",resume);window.removeEventListener("pointerdown",resume)};
+  },[track,prefs.music]);
+  useEffect(()=>{if(player.current)player.current.volume=prefs.musicVolume},[prefs.musicVolume]);
+  const clips=useRef([]);
   const engine = useRef(null);
   useEffect(() => {
     const Context=window.AudioContext||window.webkitAudioContext;
@@ -30,10 +52,14 @@ export function useGameAudio(prefs) {
     document.addEventListener("click",click,true);
     document.addEventListener("visibilitychange",visibility);
     visibility();
-    return ()=>{window.removeEventListener("pointerdown",unlock,true);window.removeEventListener("keydown",unlock,true);document.removeEventListener("click",click,true);document.removeEventListener("visibilitychange",visibility);audio.dispose();engine.current=null};
+    return ()=>{window.removeEventListener("pointerdown",unlock,true);window.removeEventListener("keydown",unlock,true);document.removeEventListener("click",click,true);document.removeEventListener("visibilitychange",visibility);audio.dispose();engine.current=null;clips.current.forEach(a=>a.pause());clips.current=[]};
   },[]);
-  useEffect(()=>{engine.current?.configure(prefs)},[prefs]);
-  return useCallback(kind=>engine.current?.play(kind),[]);
+  useEffect(()=>{engine.current?.configure({...prefs,music:false})},[prefs]);
+  return useCallback(kind=>{
+    const clip=({flip:0,eclipse:0,swap:0,shadow:1,blast:1,nova:1,tick:2})[kind];
+    if(clip===undefined)return engine.current?.play(kind);
+    if(live.current.sound&&!document.hidden)playClip(clips.current,clip,live.current.sfxVolume)
+  },[]);
 }
 
 // Use committed game events, not click guesses. UNO and server re-renders cannot

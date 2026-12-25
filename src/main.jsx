@@ -15,7 +15,12 @@ const OnlineLobby = lazy(() => import("./online/OnlineLobby.jsx"));
 const requestedOnline = window.location.pathname === "/online";
 const showOnline = requestedOnline && navigator.onLine!==false;
 
-createRoot(document.getElementById("root")).render(
+async function boot(){
+ if(new URLSearchParams(location.search).get("google")==="1"){
+  try{const r=await fetch("/auth/session",{method:"POST",credentials:"same-origin"});const body=await r.json();if(r.ok&&/^[a-f0-9]{48}$/.test(body.key))localStorage.setItem("ccAccess",body.key)}catch{}
+  history.replaceState(null,"","/online")
+ }
+ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <Suspense fallback={<p style={{ textAlign: "center", padding: 24 }}>Loading Color Clash…</p>}>
       {requestedOnline&&!showOnline&&<div className="notice" role="status">Offline · Local play is available. <button onClick={()=>location.reload()}>Retry online</button></div>}
@@ -23,6 +28,9 @@ createRoot(document.getElementById("root")).render(
     </Suspense>
   </StrictMode>,
 );
+
+}
+boot();
 
 if(import.meta.env.PROD && "serviceWorker" in navigator){
   navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).catch(err=>console.warn("Offline mode unavailable",err));

@@ -1,16 +1,18 @@
 import {DatabaseSync} from 'node:sqlite'
 import {randomBytes,createHash} from 'node:crypto'
-const db=new DatabaseSync(process.env.ACCOUNT_DB||'clash.sqlite')
+export const db=new DatabaseSync(process.env.ACCOUNT_DB||'clash.sqlite')
+db.exec('PRAGMA busy_timeout=5000');
 db.exec(`CREATE TABLE IF NOT EXISTS users (
  handle TEXT PRIMARY KEY, digest TEXT UNIQUE, games INTEGER DEFAULT 0,
  wins INTEGER DEFAULT 0, xp INTEGER DEFAULT 0, claimed TEXT DEFAULT '');
  CREATE TABLE IF NOT EXISTS links (sender TEXT, recipient TEXT, PRIMARY KEY(sender,recipient));`)
 if(!db.prepare("PRAGMA table_info(users)").all().some(c=>c.name==="streak"))db.exec("ALTER TABLE users ADD COLUMN streak INTEGER DEFAULT 0")
 db.exec("CREATE INDEX IF NOT EXISTS recipient_index ON links(recipient)")
+if(!db.prepare("PRAGMA table_info(users)").all().some(c=>c.name==="coins"))db.exec("ALTER TABLE users ADD COLUMN coins INTEGER DEFAULT 0")
 const hash=k=>createHash('sha256').update(k).digest('hex')
 export function identify(key){
  if(typeof key!=="string"||!/^[a-f0-9]{48}$/.test(key))return null
- return db.prepare('SELECT handle FROM users WHERE digest=?').get(hash(key))?.handle
+ return db.prepare('SELECT handle FROM users WHERE digest=?').get(hash(key))?.handle||db.prepare('SELECT handle FROM login_keys WHERE digest=?').get(hash(key))?.handle
 }
 export function award(room){
  room.players.forEach((p,i)=>{
@@ -42,9 +44,22 @@ export function install(socket){
     socket.data.registered=true
     return ack({ok:true,key})
    }
+   if(req?.action==="recover"){
+    if(h||typeof req.code!=="string"||!/^([a-f0-9]{64})$/.test(req.code))return fail("Enter your recovery code.")
+    if(!db.prepare("SELECT 1 FROM recovery WHERE handle=? AND digest=?").get(target,hash(req.code)))return fail("Recovery failed.")
+    const key=randomBytes(24).toString("hex")
+    db.exec("BEGIN IMMEDIATE")
+    try{db.prepare("UPDATE users SET digest=? WHERE handle=?").run(hash(key),target);db.prepare("DELETE FROM recovery WHERE handle=?").run(target);db.prepare("DELETE FROM login_keys WHERE handle=?").run(target);db.exec("COMMIT");for(const peer of online.get(target)||[])peer.disconnect(true)}catch(e){db.exec("ROLLBACK");throw e}
+    return ack({ok:true,key})
+   }
    if(!h)return fail("Enter a valid private access key.")
+   if(req?.action==="backup"){
+    const code=randomBytes(32).toString("hex")
+    db.prepare("INSERT OR REPLACE INTO recovery VALUES(?,?)").run(h,hash(code))
+    return ack({ok:true,code})
+   }
    if(req?.action==="add"||req?.action==="remove"){
-    if(h===target||!db.prepare("SELECT 1 FROM users WHERE handle=?").get(target))return fail("Choose another registered player.")
+    if(db.prepare("SELECT 1 FROM blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)").get(h,target,target,h)||h===target||!db.prepare("SELECT 1 FROM users WHERE handle=?").get(target))return fail("Choose another registered player.")
     if(req.action==="add")db.prepare("INSERT OR IGNORE INTO links VALUES(?,?)").run(h,target)
     else db.prepare("DELETE FROM links WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)").run(h,target,target,h)
    }
@@ -83,7 +98,7 @@ export function social(socket,currentRoom){
  socket.on("inviteFriend",(target,ack)=>{
   if(typeof ack!=="function")return
   const room=currentRoom(socket)
-  if(typeof target!=="string"||!room||room.quick||room.game||!room.players.some(p=>p.id===socket.id)||!mutual(h,target))
+  if(typeof target!=="string"||db.prepare("SELECT 1 FROM blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)").get(h,target,target,h)||!room||room.quick||room.game||!room.players.some(p=>p.id===socket.id)||!mutual(h,target))
     return ack({ok:false,error:"Invite a mutual friend from a waiting room."})
   if(Date.now()-(socket.data.invitedAt||0)<3000)return ack({ok:false,error:"Wait a moment before inviting again."})
   const guests=[...(online.get(target)||[])].filter(s=>!currentRoom(s))

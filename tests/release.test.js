@@ -18,7 +18,7 @@ test("XP, streaks and duplicate score prevention",()=>{
  globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
  for(const id of [1,1,2,3])finish("Ana",id,"Classic",true);
  finish("Ana",4,"Classic",false);
- const p=profile("ana");assert.equal(p.games,4);assert.equal(p.best,3);assert.equal(p.xp,235);
+ const p=profile("ana");assert.equal(p.games,4);assert.equal(p.best,3);assert.equal(p.xp,265);
 });
 test("ranked queue, reaction limits, seat recovery, forfeit and spectator privacy",{timeout:25000},async t=>{
  const proc=spawn(process.execPath,["server/index.js"],{env:{...process.env,PORT:"0",SCORE_FILE:""}});

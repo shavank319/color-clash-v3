@@ -11,7 +11,7 @@ if errorlevel 1 goto failed
 set "PORT=3012"
 set "CLIENT_ORIGIN=http://localhost:3012,http://127.0.0.1:3012"
 set "VITE_SOCKET_URL="
-echo Color Clash V20 - http://localhost:3012
+echo Color Clash V60 - http://localhost:3012
 set "SCORE_FILE=%CD%\scores.json"
 set "OPEN_GAME=1"
 call npm.cmd start

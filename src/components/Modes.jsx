@@ -2,7 +2,7 @@ import {modes,info} from "../game/modes"
 export default function Modes({mode,change}){
  return <section className="variants" aria-label="Choose rules">
  {modes.map((m,i)=><button type="button" key={m} aria-pressed={mode===m} onClick={()=>change(m)}>
- <span aria-hidden="true">{["✦","◑","ϟ","♜"][i]}</span><strong>{m}</strong><small>{["Match colors","Flip every card","Stack +5 and +8","Last one standing"][i]}</small></button>)}
+ <span aria-hidden="true">{["✦","◑","ϟ","♜","⏱","♟","✧","⬢","♛"][i]}</span><strong>{m}</strong><small>{["Match colors","Flip every card","Stack +5 and +8","Last one standing","5-second turns","Two teams","Surprise effects","Tougher penalties","Elimination arena"][i]}</small></button>)}
  <p aria-live="polite">{info[mode]||(!mode?"Select a card to choose the rules.":"")}</p>
  </section>
 }

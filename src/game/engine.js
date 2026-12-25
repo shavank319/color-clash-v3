@@ -110,6 +110,12 @@ function applyEffect(state, card) {
     const debt=state.debt+attacks[card.type];
     return {state:endTurn({...state,debt}),note:"Stack an attack or draw "+debt+"."};
   }
+  if(card.type==="mystery"){
+    const effect=(card.id+state.turnNumber)%3
+    if(effect===0)return {state:endTurn(state,2),note:"Mystery skips the next player."}
+    if(effect===1)return {state:endTurn({...state,direction:-state.direction},state.numPlayers===2?2:1),note:"Mystery reverses the table."}
+    return {state:endTurn(giveCards(state,seatAfter(state),2),2),note:"Mystery draws two and skips."}
+  }
   if(card.type==="flip")return {state:endTurn(turnOver(state)),note:state.dark?"Light restored.":"Shadow activated."};
   if(card.type==="eclipse")return {state:endTurn(state,state.numPlayers),note:"Eclipse! Play again."};
   if(card.type==="shadow")return {state:endTurn(giveCards(state,seatAfter(state),3),2),note:"Draw three and skip."};
@@ -190,7 +196,7 @@ export function playCard(state, cardId, chosenColor = null) {
     amount: target !== null ? result.hands[target].length - state.hands[target].length : 0,
     uno: newHand.length === 1 && state.unoCalledBy === player,
   });
-  if(newHand.length===0 && state.mode==="Survival"){
+  if(newHand.length===0 && ["Survival","Battle Royale"].includes(state.mode)){
     // No instant wins. Resolve a finishing attack first, then hit all rivals.
     let wave=giveCards({...played,debt:0,unoPending:null,out:[...state.out]},player,3)
     const targetSeat=seatAfter(played)
@@ -267,7 +273,7 @@ export function drawForCurrentPlayer(state) {
 
 // Expiration follows the ordinary draw-and-pass rule, even if the pile is empty.
 export function expireTurn(state) {
-  const next = drawForCurrentPlayer(state);
+  const next = drawForCurrentPlayer(state.mode==="Hardcore"&&state.winner===null?giveCards(state,state.currentPlayer,1):state);
   if (next === state) return state;
   return { ...next, lastEvent: {...next.lastEvent,kind:"timeout"}, lastAction: `${playerName(state.currentPlayer)} ran out of time! ${next.lastAction}` };
 }
@@ -289,7 +295,7 @@ export function createGame(numPlayers, size=7, mode="Classic") {
   const start = discardPile[discardPile.length - 1];
 
   const base = {
-    mode,dark:false,out:[],debt:0,limit:mode==="Survival"?12:mode==="Chaos"?18:0,
+    mode,dark:false,out:[],debt:0,limit:mode==="Survival"?12:mode==="Battle Royale"?15:mode==="Chaos"?18:0,
     numPlayers,
     hands,
     drawPile,

@@ -104,3 +104,42 @@ summary,.share{cursor:pointer;font-weight:700;color:var(--accent);font-size:.92r
 @keyframes cc-tilt{to{transform:perspective(450px) rotateY(-10deg) rotateX(5deg)}}
 @keyframes cc-pop{from{opacity:0;scale:.82}65%{scale:1.07}to{opacity:1;scale:1}}
 @media(prefers-reduced-motion:reduce){.cc-card,.card-control,.discard-stack,.reaction,.seat{animation:none!important;transition:none!important}}
+
+/* Arena upgrade */
+:root{--glow:#9cafff;--panel-border:#8ea7ff29}
+body{background:radial-gradient(ellipse at 64% -8%,#304d79 0,transparent 48%),radial-gradient(ellipse at 4% 38%,#62479b22,transparent 40%),var(--bg)}
+.app-header{border-bottom:1px solid var(--panel-border)}
+.hero{overflow:hidden;isolation:isolate;box-shadow:0 22px 60px #0005}
+.panel{border-color:var(--panel-border);border-radius:20px;box-shadow:0 7px 25px #02061239}
+.variants{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.variants button{grid-template-columns:36px 1fr;min-height:84px;background:linear-gradient(125deg,#26334eaa,#121a30);}
+.variants button[aria-pressed=true]{background:linear-gradient(125deg,#334549,#172537)}
+.variants button span{font-size:1.65rem}
+.game-grid .table{box-shadow:inset 0 0 55px #0206159a,0 0 0 2px #586c9b44,0 18px 40px #05061688;background:radial-gradient(ellipse at 50% 74%,var(--felt,#22636b),#0b1220 85%);border-radius:24px}
+.game-grid .table:after{content:"";position:absolute;inset:7px;border:1px solid #ffffff16;border-radius:20px;pointer-events:none}
+.hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hub-panel{display:grid;align-content:start;gap:10px;padding:14px;border:1px solid var(--panel-border);border-radius:14px;background:#090e1c48}
+.hub-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.hub-stats div{padding:12px;border-radius:12px;background:#0b1129;display:grid;gap:3px}
+.hub-stats strong{font-size:1.3rem;color:#9fe8f1}
+.hub-actions{display:flex;flex-wrap:wrap;gap:8px}.hub-actions button{flex:1;font-size:.85rem}
+.hub-chat{height:160px;overflow-y:auto;overflow-wrap:anywhere;background:#070b17;border-radius:10px;padding:10px}
+.hub-chat p{font-size:.9rem;margin:6px 0}.hub-chat b{color:#8dc8ff}.community .field-row input{min-width:0;width:100%}
+.community[open]{display:grid;gap:12px}
+.shop-swatch{font-size:.9rem;font-weight:800;padding:8px;border-radius:7px;color:#fff}
+.shop-swatch.aurora{background:linear-gradient(135deg,#005459,#80379e)}.shop-swatch.carbon{background:#282a35}.shop-swatch.solar{background:linear-gradient(135deg,#803321,#9f6711)}
+:root[data-clubskin=Aurora] .cc-back{background:linear-gradient(140deg,#15857e,#34265e,#a442cc)}
+:root[data-clubskin=Carbon] .cc-back{background:repeating-linear-gradient(135deg,#161824 0 4px,#31384c 4px 8px)}
+:root[data-clubskin=Solar] .cc-back{background:linear-gradient(135deg,#54251b,#bc7f18,#e6a754)}
+@media(prefers-reduced-motion:no-preference){
+:root[data-motion=on][data-quality=ultra] .table:after{box-shadow:inset 0 0 24px #abebff26;animation:arena-glint 5s ease-in-out infinite}
+:root[data-motion=on]:is([data-quality=high],[data-quality=ultra]) .seat.active .seat-avatar{animation:avatar-breathe 2s ease-in-out infinite}
+:root[data-motion=on] .victory-panel{animation:cc-pop .4s ease-out}
+:root[data-motion=on][data-quality=ultra] .discard-stack .cc-card{animation:card-flare .42s cubic-bezier(.14,.85,.32,1)}
+}
+@keyframes arena-glint{50%{border-color:#caff6670;box-shadow:inset 0 0 32px #caff6625}}
+@keyframes avatar-breathe{50%{transform:translateY(-2px);box-shadow:0 0 18px #b2ffb633}}
+@keyframes card-flare{from{transform:perspective(600px) rotateY(48deg) translateY(-12px);filter:brightness(1.5)}to{transform:none;filter:none}}
+:root[data-quality=low] *, :root[data-quality=low] *::before,:root[data-quality=low] *::after{animation:none!important;transition:none!important;backdrop-filter:none!important}
+:root[data-quality=low] .cc-card,:root[data-quality=low] .table,:root[data-quality=low] .panel{box-shadow:none!important}
+@media(max-width:640px){.hub-grid{grid-template-columns:1fr}.variants{grid-template-columns:repeat(2,minmax(0,1fr))}.variants button{grid-template-columns:24px 1fr;min-height:80px}.variants button span{font-size:1.25rem}.variants strong{font-size:.89rem}.variants small{font-size:.72rem}.hub-stats div{padding:9px}.hub-panel{padding:11px}}

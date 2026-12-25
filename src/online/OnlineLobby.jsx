@@ -63,6 +63,7 @@ function ConnectedLobby() {
   const lastRoomPlayers=useRef([]);
   const inFlight = useRef(false);
   const autoLaunched = useRef(false);
+  const savedNameOnArrival = useRef(name.trim());
   const [room, setRoom] = useState(null); // The room you're in: { code, players }, or null
   const [view, setView] = useState(null); // Your view of the running game, or null
   const sound=useGameAudio(prefs,view?.mode,view?.dark);
@@ -210,7 +211,7 @@ function ConnectedLobby() {
     const timer = setTimeout(() => {
       if (!socket.connected || autoLaunched.current) return;
       autoLaunched.current = true;
-      if(!name.trim()){if(mode==="create")setMessage("Enter a name and choose Create room.");return;}
+      if(!savedNameOnArrival.current||!name.trim()){if(mode==="create")setMessage("Enter a name and choose Create room.");return;}
       if (mode === "create") createRoom();
       else if (mode === "join" && joinCode.length === 4) joinRoom();
     }, 0);

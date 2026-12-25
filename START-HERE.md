@@ -1,4 +1,4 @@
-# Start Color Clash V200
+# Start Color Clash V200.1
 1. Extract the ZIP into a new folder. Keep V100 and your existing account key as backup.
 2. Double-click Start-Color-Clash.cmd. The launcher chooses port 3012 or the next free port (up to 3031). Wait for the build and follow the exact URL printed in the terminal. No need to stop the older game.
 3. For offline play, open Color-Clash-V200-Offline.html. It includes local game modes and campaign. Server features require the Node server.

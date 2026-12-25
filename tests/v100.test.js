@@ -12,7 +12,8 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {io} from 'socket.io-client'
 test('Custom stacking, draw rules, and new Pulse/Shield mode',()=>{
- const g=createGame(2,7,'Classic',{stack:true,drawCount:3})
+ // Test the ordinary draw rule, not a random opening Draw Two's pending debt.
+ const g={...createGame(2,7,'Classic',{stack:true,drawCount:3}),debt:0}
  assert.equal(g.rules.stack,true)
  const d=drawForCurrentPlayer(g);assert.equal(d.hands[g.currentPlayer].length-g.hands[g.currentPlayer].length,3)
  assert.equal(normalizeRules({stack:true},'Dimension Flip').stack,false)
@@ -91,7 +92,7 @@ test('Four authenticated clients can queue ranked teams, use private friend mess
  assert.equal((await community(b,'syncLoad')).data,null)
  const states=[a,b,c,d].map(s=>once(s,'gameState'))
  for(const s of [a,b,c,d])assert.ok((await ask(s,'findMatch',{ranked:true,mode:'Team Battle'})).ok)
- for(const [state] of await Promise.all(states)){assert.equal(state.mode,'Team Battle');assert.equal(state.handCounts.length,4);assert.equal(state.myHand.length,7)}
+ for(const [state] of await Promise.all(states)){assert.equal(state.mode,'Team Battle');assert.equal(state.handCounts.length,4);assert.equal(state.myHand.length,state.handCounts[state.seat]);assert.equal(state.handCounts.reduce((a,b)=>a+b,0),28+(state.top.type==='draw2'?2:state.top.type==='wild4'?4:0))}
  for(const s of [a,b,c,d])await ask(s,'leaveRoom')
  const {code}=await ask(a,'createRoom',{rules:{continueWithBots:true}});await ask(b,'joinRoom',{code});await ask(a,'startGame')
  const state=new Promise(resolve=>a.on('roomUpdate',v=>{if(v.players.some(p=>p.bot))resolve(v)}))

@@ -1,9 +1,12 @@
-# Color Clash V200 — release candidate
+# Color Clash V200.1 — performance patch
 A combined V101–V200 development cycle based on V100. Ten original Color Clash game modes, accounts, 15-second default timer, room creation and joins, Dimension Flip outward faces and unlimited hand size, chat and opt-in voice preserved.
 
 ## Local setup
 Extract the whole ZIP to a new folder. Install Node.js 24 or 26. Double-click Start-Color-Clash.cmd on Windows. It installs dev dependencies, builds and selects an unused local port from 3012–3031. Open the URL printed in the terminal. It does not kill your existing server.
 On other platforms: run npm ci --include=dev, npm run build, npm run local. Use the printed port. To start the deployable server, use npm start.
+
+## V200.1 performance improvements
+- WebSocket-first with polling fallback, asynchronous rate-limited password hashing, one shared public view per turn, batched secure shuffle and less repeated hand calculation; durable checkpoints remain immediate. See PERFORMANCE.md and FEATURE-INVENTORY.md.
 
 ## New features
 - Pulse Arena, adaptive AI, nine-stage solo campaign and interactive tutorial.

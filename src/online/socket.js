@@ -12,6 +12,11 @@ export const socket = io(serverUrl || undefined, {
     }
     cb({identity,avatar:localStorage.getItem("ccAvatar"),recover:true,key:localStorage.getItem("ccAccess")});
   },
+  // Avoid the HTTP polling handshake on WebSocket-capable networks.
+  // Socket.IO 4.8 tries the fallback if WebSocket cannot connect.
+  transports:["websocket","polling"],
+  tryAllTransports:true,
+  rememberUpgrade:true,
   autoConnect: false,
   timeout: 8000,
 });

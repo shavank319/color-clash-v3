@@ -174,7 +174,7 @@ function App({initialCount=null,initialMode=""}={}){
   if(!guestName)return <main className="login-shell">
     <div className="login-card">
       <div className="login-art"><Brand/><HeroCards/></div>
-      <div className="login-text"><div><p className="eyebrow">COLOR CLASH · V200</p><h1>Enter the arena</h1><p>Enter a name to play or start a room with chat and voice.</p></div>
+      <div className="login-text"><div><p className="eyebrow">COLOR CLASH · V200.1</p><h1>Enter the arena</h1><p>Enter a name to play or start a room with chat and voice.</p></div>
         <form onSubmit={e=>{e.preventDefault();const name=nameInput.trim();if(!name)return setNotice("Please enter your name.");localStorage.setItem("guestName",name);setGuestName(name);setNotice("");if(e.nativeEvent.submitter?.name==="talk")window.location.assign("/online?mode=create");}}>
           <label className="field"><span>Player name</span><input required maxLength={12} value={nameInput} onChange={e=>setNameInput(e.target.value)} placeholder="Enter your name" autoComplete="nickname"/></label>
           {notice&&<div className="notice" role="alert">{notice}</div>}<Button type="submit" className="btn-wide">Enter Color Clash →</Button>
@@ -197,13 +197,13 @@ function App({initialCount=null,initialMode=""}={}){
     </section>
     {modal==="deck"&&<Modal title="Choose your mode" onClose={()=>setModal(null)}>
       <div className="deck-step pick-dialog">
-        <p className="eyebrow">{seats.length} PLAYERS · V200</p>
+        <p className="eyebrow">{seats.length} PLAYERS · V200.1</p>
         <Modes mode={mode} change={setMode}/>
         <Button disabled={!mode} onClick={()=>{if(team&&![4,6].includes(seats.length)){setSeats(["human","master","master","master"]);setModal(null);return}setModal(null);startGame()}}>{mode?"Start "+mode:"Select a mode"}</Button>
         <Button variant="ghost" onClick={()=>setModal(null)}>Back to player settings</Button>
       </div>
     </Modal>}
-    {initialMode&&mode&&picked?<section className="launch-now"><p className="eyebrow">COLOR CLASH · V200 · {seats.length} PLAYERS</p><h1>{mode}</h1><Button onClick={startGame}>Play {mode} →</Button></section>:<section className="hero"><div className="hero-copy"><p className="eyebrow">COLOR CLASH · V200</p><h1>Ready to <span>clash?</span></h1><p>Pick the number of players, then choose your mode.</p></div><HeroCards/></section>}
+    {initialMode&&mode&&picked?<section className="launch-now"><p className="eyebrow">COLOR CLASH · V200.1 · {seats.length} PLAYERS</p><h1>{mode}</h1><Button onClick={startGame}>Play {mode} →</Button></section>:<section className="hero"><div className="hero-copy"><p className="eyebrow">COLOR CLASH · V200.1</p><h1>Ready to <span>clash?</span></h1><p>Pick the number of players, then choose your mode.</p></div><HeroCards/></section>}
     <div className="menu-grid">
       <section className="panel stack"><div className="section-head"><h2>Local match</h2>{picked&&<span className="room-tag">{seats.length} players</span>}</div>
         {saved&&<div className="notice stack"><b>Saved {saved.mode} match</b><Button onClick={resumeGame}>Resume saved match</Button><Button variant="ghost" onClick={()=>{clearSave(guestName);setSaved(null)}}>Discard save</Button></div>}{team&&<div className="two-buttons">{[4,6,8].map(n=><Button key={n} variant={seats.length===n?"success":"secondary"} onClick={()=>setSeats(Array.from({length:n},(_,i)=>i?"medium":"human"))}>{n/2} v {n/2}</Button>)}</div>}

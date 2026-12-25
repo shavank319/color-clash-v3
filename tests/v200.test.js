@@ -21,8 +21,8 @@ async function launch(env={}){
  const port=await new Promise((res,rej)=>{const timer=setTimeout(()=>rej(Error(output)),5000);child.stdout.on('data',d=>{output+=d;const m=output.match(/Server listening on port (\d+)/);if(m){clearTimeout(timer);res(Number(m[1]))}});child.stderr.on('data',d=>output+=d);child.once('exit',c=>{clearTimeout(timer);rej(Error('exit '+c+' '+output))})})
  return {child,port,async stop(){if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await once(child,'exit')}}}
 }
-async function connect(port,auth={}){
- const s=io('http://127.0.0.1:'+port,{forceNew:true,reconnection:false,autoConnect:false,auth})
+async function connect(port,auth={},options={}){
+ const s=io('http://127.0.0.1:'+port,{forceNew:true,reconnection:false,autoConnect:false,auth,...options})
  const ready=event(s,'connect');s.connect();await ready;return s
 }
 test('V200 save validates game and rejects duplicate card IDs',()=>{
@@ -93,4 +93,44 @@ test('Password rooms, host authorization, restart recovery, private account expo
  assert.equal((await ask(account,'account',{action:'delete',key:'wrong',confirm:'privacyqa'})).ok,false)
  assert.ok((await ask(account,'account',{action:'delete',key:reg.key,confirm:'privacyqa'})).deleted)
  const stale=await client({key:reg.key});assert.equal((await ask(stale,'account',{action:'me'})).ok,false)
+})
+
+test('Password verification is nonblocking and room membership is revalidated after hashing',{timeout:15000},async t=>{
+ const srv=await launch(),clients=[]
+ t.after(async()=>{clients.forEach(c=>c.disconnect());await srv.stop()})
+ const client=async()=>{const s=await connect(srv.port,{}, {transports:["websocket"]});clients.push(s);return s}
+ const [host,guest,other]=await Promise.all([client(),client(),client()])
+ const {code}=await ask(host,'createRoom',{name:'Locked',password:'bench-secret',listed:true})
+ // Pending verification must not be able to create another room for the same socket.
+ const attempt=ask(guest,'joinRoom',{code,name:'Joiner',password:'bench-secret'})
+ const second=await ask(guest,'createRoom',{name:'Another'})
+ assert.equal(second.ok,false)
+ assert.ok((await attempt).ok)
+ await ask(guest,'leaveRoom')
+ await new Promise(r=>setTimeout(r,1050))
+ const pending=ask(guest,'joinRoom',{code,name:'Joiner',password:'bench-secret'})
+ // Socket order ensures verification has been dispatched before the ping.
+ await ask(guest,"pingGame");
+ await ask(host,'leaveRoom')
+ assert.equal((await pending).ok,false)
+ assert.ok((await ask(other,'pingGame')).ok)
+ // Existing sync records and async hashes are interoperable (salt, KDF and digest unchanged).
+ const {passwordRecordAsync,checkPasswordAsync}=await import('../server/room-security.js')
+ const legacy=passwordRecord('old-pass')
+ assert.ok(await checkPasswordAsync(legacy,'old-pass'))
+ const modern=await passwordRecordAsync('new-pass')
+ assert.ok(checkPassword(modern,'new-pass'))
+})
+
+test('WebSocket-first client can fall back to a polling-only server',{timeout:10000},async t=>{
+ const {createServer}=await import('node:http')
+ const {Server}=await import('socket.io')
+ const http=createServer(),server=new Server(http,{transports:['polling']})
+ server.on('connection',s=>s.on('pingGame',(_,ack)=>ack({ok:true})))
+ http.listen(0,'127.0.0.1');await once(http,'listening')
+ const s=io('http://127.0.0.1:'+http.address().port,{transports:['websocket','polling'],tryAllTransports:true,rememberUpgrade:true,forceNew:true,reconnection:false,autoConnect:false})
+ t.after(async()=>{s.close();await server.close()})
+ const ready=event(s,'connect');s.connect();await ready
+ assert.equal(s.io.engine.transport.name,'polling')
+ assert.ok((await ask(s,'pingGame')).ok)
 })

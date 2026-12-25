@@ -26,7 +26,8 @@ export function communityStore(db){
  const exists=h=>!!get("SELECT 1 FROM users WHERE handle=?",h)
  const mutual=(a,b)=>!!get("SELECT 1 FROM links l JOIN links r ON r.sender=l.recipient AND r.recipient=l.sender WHERE l.sender=? AND l.recipient=?",a,b)
  const blocked=(a,b)=>!!get("SELECT 1 FROM blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)",a,b,b,a)
- const banned=h=>!!get("SELECT 1 FROM bans WHERE handle=?",h)
+ const banLookup=db.prepare("SELECT 1 FROM bans WHERE handle=?")
+ const banned=h=>!!banLookup.get(h)
  const members=h=>get("SELECT club FROM members WHERE handle=?",h)?.club||null
  const recent=new Map(),messages=[],catalog={"Aurora":100,"Carbon":200,"Solar":300,"Nebula":400,"Glacier":500,"Emberwave":600}
  const clean=s=>typeof s==="string"?s.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu," ").trim():""

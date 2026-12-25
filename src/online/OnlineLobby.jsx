@@ -72,7 +72,7 @@ function ConnectedLobby() {
   const [listed,setListed]=useState(false)
   const [open,setOpen]=useState(null),[watching,setWatching]=useState([])
   const [queue,setQueue]=useState("");
-  const [ping,setPing]=useState(null);
+  const [ping,setPing]=useState(null),[transport,setTransport]=useState("");
   const [reaction,setReaction]=useState("");
   const [rating,setRating]=useState(1000);
   const [copied, setCopied] = useState(false);
@@ -97,7 +97,7 @@ function ConnectedLobby() {
     function ticket(token){sessionStorage.setItem("ccTicket",token);window.history.replaceState(null,"","/online")}
     function checkPing(){
       if(!socket.connected)return;
-      const start=Date.now();socket.timeout(4000).emit("pingGame",{},err=>setPing(err?null:Date.now()-start));
+      const start=performance.now();socket.timeout(4000).emit("pingGame",{},(err,r)=>{setPing(err||!r?.ok?null:Math.round(performance.now()-start));setTransport(socket.io.engine?.transport?.name||"");});
     }
     const interval=setInterval(checkPing,8000);
     const roomNotice=m=>setMessage(m);socket.on("roomNotice",roomNotice);socket.on("reaction",react);socket.on("closed",closed);socket.on("ticket",ticket);
@@ -115,11 +115,11 @@ function ConnectedLobby() {
     }
     function onConnectError(err) {
       setConnected(false);
-      setMessage("Online server unavailable. Confirm it is running and the backend URL is configured.");
+      setMessage(socket.active?"Connecting to the server… If hosting has been idle, waking it can take about a minute. Retrying automatically.":"Online server unavailable. Reopen the lobby or check its configuration.");
       console.error("Socket connection failed:", err.message);
     }
     function onDisconnect() {
-      setConnected(false);setQueue("");setPing(null);
+      setConnected(false);setQueue("");setPing(null);setTransport("");
       setRoom(null);
       setView(null);
       lastGameView.current = null;
@@ -326,7 +326,7 @@ function ConnectedLobby() {
     {queue&&!room&&<section className="panel stack"><h2>Searching · {queue}</h2><p>Waiting for another player in this queue.</p><Button onClick={()=>send("cancelSearch",{},()=>setQueue(""))}>Cancel search</Button></section>}
     {!queue&&!room&&!view&&<main className="online-main">
       {invite&&<section className="cup-strip" role="status"><strong>@{invite.from} invited you to {invite.mode}</strong><Button onClick={()=>{if(!name.trim()){setJoinCode(invite.code);document.getElementById("join-friend")?.scrollIntoView();setInvite(null)}else {setJoinCode(invite.code);send("joinRoom",{name,code:invite.code,password:joinPassword})}}}>Accept invitation</Button><Button variant="ghost" onClick={()=>setInvite(null)}>Dismiss</Button></section>}
-      <section className="hero"><div className="hero-copy"><p className="eyebrow">V200 · CHAT &amp; VOICE</p><h1>Bring your <span>friends.</span></h1><p>Create a room or join with a code. The chat panel opens when you take a seat. Join voice whenever you’re ready.</p></div><HeroCards/></section>
+      <section className="hero"><div className="hero-copy"><p className="eyebrow">V200.1 · CHAT &amp; VOICE</p><h1>Bring your <span>friends.</span></h1><p>Create a room or join with a code. The chat panel opens when you take a seat. Join voice whenever you’re ready.</p></div><HeroCards/></section>
       <Modes mode={deck} change={setDeck}/><Account connected={connected} setName={setName} prefs={prefs} setPrefs={setPrefs}/><Community connected={connected}/><Brackets mode={deck} connected={connected}/><div className="online-grid">
         <section className="panel stack"><h2>Play online</h2><label className="field"><span>Your name</span><input maxLength={MAX_NAME_LENGTH} value={name} onChange={e=>setName(e.target.value)} placeholder="Player"/></label><div className="two-buttons"><Button disabled={!connected||busy||!name.trim()} onClick={()=>find(false)}>{teamMode(deck)?"Quick 2v2":"Quick match"}</Button><Button disabled={!connected||busy||!name.trim()} variant="secondary" onClick={()=>find(true)}>{teamMode(deck)?"Ranked 2v2":"Ranked duel"}</Button></div>
         <label className="field">Room password (optional)<input type="password" autoComplete="new-password" minLength={4} maxLength={64} value={roomPassword} onChange={e=>setRoomPassword(e.target.value)}/></label><label className="field"><span>Room format</span><select value={cup} onChange={e=>{setCup(Number(e.target.value));setListed(false);setPublicCup(false)}}><option value="0">Single match</option><option value="2">Private cup · First to 2 wins</option><option value="3">Private cup · First to 3 wins</option></select></label>
@@ -341,7 +341,7 @@ function ConnectedLobby() {
         <label className="field"><span>Room code</span><input className="room-code-input" maxLength={4} value={joinCode} onChange={e=>{setMessage("");setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))}} placeholder="ABCD"/></label><Button disabled={!connected||busy||!name.trim()||joinCode.length!==4} onClick={joinRoom}>Join room →</Button><label className="field">Room password (if required)<input type="password" autoComplete="off" maxLength={64} value={joinPassword} onChange={e=>setJoinPassword(e.target.value)}/></label><Button variant="secondary" disabled={!connected||busy||joinCode.length!==4} onClick={()=>send("watch",{code:joinCode,password:joinPassword})}>Watch room</Button><Button variant="ghost" onClick={()=>send("publicRooms",{},r=>{setOpen(r.open);setWatching(r.watching||[])})}>Browse public rooms</Button>{open?.length===0&&<p>No open rooms yet.</p>}{open?.map(r=><Button key={r.code} disabled={!name.trim()} variant="secondary" onClick={()=>send("joinRoom",{name,code:r.code})}>{r.mode}{r.cup?" · Cup to "+r.cup:""} · {r.count}/10 · Join {r.code}</Button>)}{watching.map(r=><Button key={r.code} variant="ghost" onClick={()=>send("watch",{code:r.code})}>Watch {r.mode} · {r.count} players · {r.code}</Button>)}</section>
       </div>
     </main>}
-    {room?.recovering&&<div className="notice" role="status">Restoring saved room · all players must reconnect within two minutes. Timer paused.</div>}{room&&<div className="mode-line">{spectator?"Spectating":room.ranked?(teamMode(room.mode)?"Ranked 2v2":"Ranked duel"):room.quick?"Quick match":"Room "+room.code} · {room.mode} · {room.seconds?room.seconds+"s":"Untimed"} · {room.size} cards · {ping==null?"Checking connection":ping+" ms"}{away&&" · Reconnecting "+away}{gameOver&&" · Rematch votes "+room.votes.length+"/"+room.players.length}</div>}
+    {room?.recovering&&<div className="notice" role="status">Restoring saved room · all players must reconnect within two minutes. Timer paused.</div>}{room&&<div className="mode-line">{spectator?"Spectating":room.ranked?(teamMode(room.mode)?"Ranked 2v2":"Ranked duel"):room.quick?"Quick match":"Room "+room.code} · {room.mode} · {room.seconds?room.seconds+"s":"Untimed"} · {room.size} cards · {ping==null?"Checking connection":ping+" ms"+(transport?" · "+(transport==="websocket"?"WebSocket":"Polling fallback"):"")}{away&&" · Reconnecting "+away}{gameOver&&" · Rematch votes "+room.votes.length+"/"+room.players.length}</div>}
     {spectator&&<div className="notice">Spectator view · Take a player seat to use chat and voice.</div>}
     {room?.bracket&&<div className="notice">Competition match · after finishing, leave the room and refresh your bracket.</div>}{room?.cup&&<section className="cup-strip" aria-label="Cup standings"><strong>🏆 {room.cup.champion!=null?room.players[room.cup.champion]?.name+" wins the cup":"Private cup · First to "+room.cup.target}</strong>{room.players.map((p,i)=><span key={p.id}>{p.name} <b>{room.cup.wins[i]||0}</b></span>)}{gameOver&&<small>{room.votes.length}/{room.players.length} ready</small>}</section>}
     {room&&me&&<RoomComms key={room.code} room={room} target={view&&!gameOver?talkTarget:null} inMatch={!!view&&!gameOver}/>}

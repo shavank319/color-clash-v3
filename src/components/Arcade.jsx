@@ -3,7 +3,7 @@ import FlipTable from "./FlipTable";
 import {info} from "../game/modes";
 import {readProfile as profile} from "../game/profile";
 import {DeviceSettings,useCardDrag} from "./Mobile";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Button from "./Button";
 import Card from "./Card";
@@ -107,8 +107,13 @@ function WildPicker({ onChoose, onCancel }) {
 function Hand({ commsRef, rules, hand, top, currentColor, canInteract, onCard, selected, onChoose, onCancel, onDraw, canCall, canCatch, onCall, onCatch, heading, waiting }) {
   const dragHandlers=useCardDrag(onCard,canInteract,top,hand);
   const [sort, setSort] = useState("dealt");
-  const sorted = sort === "color" ? [...hand].sort((a,b)=>[...colors,"black"].indexOf(a.color)-[...colors,"black"].indexOf(b.color) || String(a.value).localeCompare(String(b.value),undefined,{numeric:true})) : hand;
-  const legalCount = canInteract ? hand.filter(c=>canPlay(c,hand,top,currentColor,rules)).length : 0;
+  const sorted = useMemo(()=>{
+    if(sort!=="color")return hand;
+    const palette=[...colors,"black"],compare=new Intl.Collator(undefined,{numeric:true});
+    return [...hand].sort((a,b)=>palette.indexOf(a.color)-palette.indexOf(b.color)||compare.compare(String(a.value),String(b.value)));
+  },[hand,sort]);
+  const playable=useMemo(()=>new Set(canInteract?hand.filter(c=>canPlay(c,hand,top,currentColor,rules)).map(c=>c.id):[]),[canInteract,hand,top,currentColor,rules]);
+  const legalCount = playable.size;
   return <section className="hand-panel">
     {commsRef && <div className="match-talk" ref={commsRef} role="group" aria-label="In-game communication"/>}
     <div className="hand-heading"><div><h3>{heading}</h3><p>{waiting ? waiting : canInteract ? `${hand.length} cards · ${legalCount} playable` : `${hand.length} cards · Waiting`}</p></div>
@@ -116,7 +121,7 @@ function Hand({ commsRef, rules, hand, top, currentColor, canInteract, onCard, s
     </div>
 
     {hand.length > 0 ? <div className="hand-cards" aria-label="Cards in hand">{sorted.map((card,index)=>{
-      const legal=canInteract && canPlay(card,hand,top,currentColor,rules);
+      const legal=playable.has(card.id);
       return <button type="button" className={`card-control ${legal?"playable":"unplayable"} ${selected===card.id?"selected":""}`} key={card.id} style={{"--deal-delay":`${Math.min(index,8)*20}ms`}} {...dragHandlers(card,legal)} aria-label={describeCard(card)+(card.back?", reverse face "+describeCard(card.back):"")} aria-disabled={!legal}><Card color={card.color} value={card.value}/>{card.back&&<span className={"inner-back mini-"+card.back.color} title={describeCard(card.back)}>{rules.dark?"☀":"☾"} {card.back.value}</span>}{legal && <span className="legal-glow"/>}</button>;
     })}</div> : <div className="waiting-panel"><span className="thinking-dots"><i/><i/><i/></span>{waiting || "Waiting for next turn"}</div>}
     <div className="game-actions"><Button onClick={onDraw} disabled={!canInteract}>{rules.debt?"Take "+rules.debt+" cards":(rules.customRules||rules.rules)?.drawCount>1?"＋ Draw "+(rules.customRules||rules.rules).drawCount+" cards":"＋ Draw a card"}</Button>

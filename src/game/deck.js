@@ -33,9 +33,13 @@ export function buildDeck() {
 // Returns a new shuffled copy of the deck using the Fisher-Yates method.
 export function shuffle(deck) {
   const shuffled = [...deck];
+  const crypto=globalThis.crypto;
+  const random=crypto?.getRandomValues?new Uint32Array(256):null;
+  let cursor=256;
+  function nextRandom(){if(cursor===random.length){crypto.getRandomValues(random);cursor=0}return random[cursor++]}
   for (let i = shuffled.length - 1; i > 0; i--) {
     const n=i+1;let j;
-    if(globalThis.crypto?.getRandomValues){const r=new Uint32Array(1),limit=Math.floor(0x100000000/n)*n;do{globalThis.crypto.getRandomValues(r)}while(r[0]>=limit);j=r[0]%n}else j=Math.floor(Math.random()*n);
+    if(random){const limit=Math.floor(0x100000000/n)*n;let r;do{r=nextRandom()}while(r>=limit);j=r%n}else j=Math.floor(Math.random()*n);
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return shuffled;

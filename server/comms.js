@@ -53,8 +53,8 @@ export function installComms(io,socket,currentRoom){
     const others=callers(room)
     p.voice=randomUUID()
     p.muted=false
-    reply({ok:true,session:p.voice,others,iceServers:iceServers(p.voice)})
     roster(io,room)
+    reply({ok:true,session:p.voice,others,iceServers:iceServers(p.voice)})
   })
   listen("voiceLeave",(room,p,data,reply)=>{
     exitVoice(io,room,socket.id)

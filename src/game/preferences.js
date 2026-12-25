@@ -9,7 +9,7 @@ function playClip(pool,clip,volume){
   a.play().catch(()=>{})
 }
 
-const defaults={haptics:false,sound:true,sfxVolume:.65,music:false,musicVolume:.24,motion:true,quality:"high",announcements:false,theme:"midnight"};
+const defaults={language:"en",haptics:false,sound:true,sfxVolume:.65,music:false,musicVolume:.24,motion:true,quality:"high",announcements:false,theme:"midnight"};
 export function usePreferences() {
   const [prefs, setPrefs] = useState(() => {
     try { return {...defaults,...JSON.parse(localStorage.getItem("ccPreferences") || "{}")}; }
@@ -89,8 +89,8 @@ export function useMatchFeedback({event, winner, won, deadline, clockOffset=0, y
     try{
       const prefs=JSON.parse(localStorage.getItem("ccPreferences")||"{}")
       if(prefs.announcements&&!document.hidden&&window.speechSynthesis){
-        const phrase=winner!=null?(won?"Victory":"Match complete"):event.kind==="flip"?"Table flipped":event.kind==="uno"?"One card remaining":event.kind==="timeout"?"Time expired":null
-        if(phrase){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(phrase);utterance.volume=.6;window.speechSynthesis.speak(utterance)}
+        const phrase=prefs.language==="hi"?(winner!=null?(won?"जीत":"खेल समाप्त"):event.kind==="flip"?"कार्ड पलट गए":event.kind==="uno"?"एक कार्ड बाकी":event.kind==="timeout"?"समय समाप्त":null):winner!=null?(won?"Victory":"Match complete"):event.kind==="flip"?"Table flipped":event.kind==="uno"?"One card remaining":event.kind==="timeout"?"Time expired":null
+        if(phrase){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(phrase);utterance.volume=.6;utterance.lang=prefs.language==="hi"?"hi-IN":"en-US";window.speechSynthesis.speak(utterance)}
       }
     }catch{}
   },[event,winner,won,sound,haptics,seat]);

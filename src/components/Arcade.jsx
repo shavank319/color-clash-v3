@@ -1,3 +1,4 @@
+import {labels} from "../game/locale";
 import FlipTable from "./FlipTable";
 import {info} from "../game/modes";
 import {readProfile as profile} from "../game/profile";
@@ -53,6 +54,7 @@ export function Rules({ onClose }) {
 }
 export function Settings({ prefs, setPrefs, onClose, sound }) {
   const xp=profile(localStorage.getItem("guestName")||"").xp;
+  const l=labels[prefs.language]||labels.en;
   return <Modal title="Game settings" onClose={onClose}>
     <label className="setting-row"><span><b>Sound effects</b><small>Original card, timer and match sounds</small></span><input type="checkbox" checked={prefs.sound} onChange={e=>setPrefs(p=>({...p,sound:e.target.checked}))}/></label>
     <label className="setting-row volume-row"><span><b>Effects volume</b><small>{Math.round(prefs.sfxVolume*100)}%</small></span><input type="range" min="0" max="1" step=".05" value={prefs.sfxVolume} onChange={e=>setPrefs(p=>({...p,sfxVolume:Number(e.target.value)}))} disabled={!prefs.sound}/></label>
@@ -64,10 +66,10 @@ export function Settings({ prefs, setPrefs, onClose, sound }) {
     {xp>=400&&<label className="setting-row">Gold card backs<input type="checkbox" checked={!!prefs.gold} onChange={e=>setPrefs(p=>({...p,gold:e.target.checked}))}/></label>}
     <label className="setting-row"><span><b>Graphics quality</b><small>Low reduces effects for slower devices</small></span><select value={prefs.quality||"high"} onChange={e=>setPrefs(p=>({...p,quality:e.target.value}))}>{["low","medium","high","ultra"].map(q=><option key={q} value={q}>{q}</option>)}</select></label>
     <label className="setting-row"><span><b>Voice announcements</b><small>Speak key match events using device speech</small></span><input type="checkbox" checked={!!prefs.announcements} onChange={e=>setPrefs(p=>({...p,announcements:e.target.checked}))}/></label>
-    <label className="setting-row"><span><b>Card skin</b><small>Preview changes at the table</small></span><select value={prefs.skin||"classic"} onChange={e=>setPrefs(p=>({...p,skin:e.target.value}))}><option value="classic">Classic</option><option value="prism">Prism</option><option value="ink">Ink</option><option value="foil">Copper foil</option></select></label>
+    <label className="setting-row"><span><b>Card skin</b><small>Preview changes at the table</small></span><select value={prefs.skin||"classic"} onChange={e=>setPrefs(p=>({...p,skin:e.target.value}))}><option value="classic">Classic</option><option value="prism">Prism</option><option value="ink">Ink</option><option value="foil">Copper foil</option><option value="holo">Holographic</option></select></label>
     <label className="setting-row"><span><b>Avatar</b><small>Shared when joining a room</small></span><select value={localStorage.getItem("ccAvatar")||""} onChange={e=>{localStorage.setItem("ccAvatar",e.target.value);setPrefs(p=>({...p,avatar:e.target.value}))}}><option value="">Initial</option>{Array.from("🐯🦊🐼👾🦉🦁🐳🐸🦄🐙🦋🦖").map(a=><option key={a}>{a}</option>)}</select></label>
-    <DeviceSettings prefs={prefs} setPrefs={setPrefs}/>
-    <Button className="btn-wide" onClick={onClose}>Done</Button>
+    <label className="setting-row">{l.language}<select value={prefs.language||"en"} onChange={e=>setPrefs(p=>({...p,language:e.target.value}))}><option value="en">English</option><option value="hi">हिन्दी</option></select></label><details><summary>{l.tutorial}</summary><ol><li>{l.intro}</li><li>{l.flip}</li><li>{l.timer}</li></ol></details><DeviceSettings prefs={prefs} setPrefs={setPrefs}/>
+    <Button className="btn-wide" onClick={onClose}>{l.done}</Button>
   </Modal>;
 }
 export function OverlayDialogs({ modal, close, prefs, setPrefs, sound }) {
@@ -117,7 +119,7 @@ function Hand({ commsRef, rules, hand, top, currentColor, canInteract, onCard, s
       const legal=canInteract && canPlay(card,hand,top,currentColor,rules);
       return <button type="button" className={`card-control ${legal?"playable":"unplayable"} ${selected===card.id?"selected":""}`} key={card.id} style={{"--deal-delay":`${Math.min(index,8)*20}ms`}} {...dragHandlers(card,legal)} aria-label={describeCard(card)+(card.back?", reverse face "+describeCard(card.back):"")} aria-disabled={!legal}><Card color={card.color} value={card.value}/>{card.back&&<span className={"inner-back mini-"+card.back.color} title={describeCard(card.back)}>{rules.dark?"☀":"☾"} {card.back.value}</span>}{legal && <span className="legal-glow"/>}</button>;
     })}</div> : <div className="waiting-panel"><span className="thinking-dots"><i/><i/><i/></span>{waiting || "Waiting for next turn"}</div>}
-    <div className="game-actions"><Button onClick={onDraw} disabled={!canInteract}>{rules.debt?"Take "+rules.debt+" cards":"＋ Draw a card"}</Button>
+    <div className="game-actions"><Button onClick={onDraw} disabled={!canInteract}>{rules.debt?"Take "+rules.debt+" cards":(rules.customRules||rules.rules)?.drawCount>1?"＋ Draw "+(rules.customRules||rules.rules).drawCount+" cards":"＋ Draw a card"}</Button>
       <Button variant="danger" onClick={onCall} disabled={!canCall}>UNO!</Button>
       {canCatch && <Button variant="secondary" onClick={onCatch}>Catch UNO</Button>}
     </div>
@@ -129,7 +131,7 @@ function Victory({ replayLabel,winner, names, counts, isYou, onReplay, onExit, w
   return <section className="victory-panel" role="status">
     <div className="confetti" aria-hidden="true">{Array.from({length:24},(_,i)=><i key={i} style={{"--i":i,"--x":`${(i*37)%100}%`,"--confetti-color": ["#ff695e","#f8d552","#73e8b0","#7bafff"][i%4]}}/>)}</div>
     <div className="winner-icon">♛</div>
-    <p className="eyebrow">MATCH COMPLETE</p><h2>{isYou ? "You win!" : `${winner} wins!`}</h2><p>{winner} cleared the hand.</p>
+    <p className="eyebrow">MATCH COMPLETE</p><h2>{isYou ? "You win!" : `${winner} wins!`}</h2><p>{winner} won the match.</p>
     <div className="result-counts">{names.map((n,i)=><div key={i}><span>{n}</span><strong>{counts[i]}</strong><small>left</small></div>)}</div>
     <div className="game-actions">{onReplay ? <Button onClick={onReplay}>{replayLabel||"Play again"}</Button> : <p>{waitingReplay}</p>}<Button variant="secondary" onClick={onExit}>Exit match</Button></div>
   </section>;

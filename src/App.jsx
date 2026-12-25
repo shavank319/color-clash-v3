@@ -1,3 +1,4 @@
+import Tutorial from "./components/Tutorial";
 import Modes from "./components/Modes";
 import {modes,teamMode} from "./game/modes";
 import Profile from "./components/Profile";
@@ -10,7 +11,7 @@ import Button from "./components/Button";
 import Card from "./components/Card";
 import { Brand, Header, Modal, OverlayDialogs, HeroCards, ScoreList, GameBoard } from "./components/Arcade";
 
-const SEAT_LABELS={master:"Master AI",human:"Human",easy:"Easy AI",medium:"Medium AI",hard:"Hard AI",aggressive:"Aggressive AI",defensive:"Defensive AI",random:"Unpredictable AI",expert:"Expert AI",strategic:"Strategic AI"};
+const SEAT_LABELS={master:"Master AI",adaptive:"Adaptive AI",human:"Human",easy:"Easy AI",medium:"Medium AI",hard:"Hard AI",aggressive:"Aggressive AI",defensive:"Defensive AI",random:"Unpredictable AI",expert:"Expert AI",strategic:"Strategic AI"};
 const counts=Array.from({length:9},(_,i)=>i+2);
 function isWild(card){return card.type==="wild"||card.type==="wild4"}
 
@@ -34,9 +35,10 @@ function App({initialCount=null,initialMode=""}={}){
   const [mode,setMode]=useState(initialMode);
   const [seconds,setSeconds]=useState(15);
   const [size,setSize]=useState(7);
+  const [custom,setCustom]=useState({stack:false,drawCount:1,unoPenalty:true});
   const [rounds,setRounds]=useState([]);
   const [campaign,setCampaign]=useState(-1);
-  const challenges=[["Classic",2,"medium"],["Speed Clash",3,"hard"],["Dimension Flip",3,"master"],["Mystery Cards",4,"master"],["Chaos",4,"master"],["Survival",4,"master"]];
+  const challenges=[["Classic",2,"medium"],["Speed Clash",3,"hard"],["Dimension Flip",3,"master"],["Mystery Cards",4,"master"],["Chaos",4,"master"],["Survival",4,"master"],["Pulse Arena",4,"adaptive"],["Hardcore",4,"adaptive"],["Battle Royale",6,"adaptive"]];
   const duration=["Blitz","Speed Clash"].includes(mode)?5000:mode==="Custom"?seconds*1000:mode==="Practice"?0:TURN_DURATION_MS;
   const team=teamMode(mode);
   const series=mode==="Tournament";
@@ -134,13 +136,13 @@ function App({initialCount=null,initialMode=""}={}){
     savedResult.current=false;
     matchId.current=String(Date.now());
     setRounds(series&&game&&rounds.filter(i=>i===game.winner).length<1?[...rounds,game.winner]:[]);
-    const next=createGame(seats.length,mode==="Custom"?size:mode==="Hardcore"?9:7,mode);replay.current=[frame(next)];gameRef.current=next;setGame(next);setHistory([next.lastAction]);setPendingWildId(null);setNotice("");setRevealedSeat(null);
+    const next=createGame(seats.length,mode==="Custom"?size:mode==="Hardcore"?9:7,mode,mode==="Custom"?custom:{});replay.current=[frame(next)];gameRef.current=next;setGame(next);setHistory([next.lastAction]);setPendingWildId(null);setNotice("");setRevealedSeat(null);
   }
   function startChallenge(i){
     const [m,n,ai]=challenges[i]
     setCampaign(i);setMode(m);setSeats(Array.from({length:n},(_,j)=>j?ai:"human"));setPicked(true);setModal(null)
     savedResult.current=false;matchId.current=crypto.randomUUID?.()||String(Date.now())
-    const next=createGame(n,7,m);gameRef.current=next;replay.current=[frame(next)];setGame(next);setHistory([next.lastAction]);setPendingWildId(null);setNotice("");setRevealedSeat(null)
+    const next=createGame(n,m==="Hardcore"?9:7,m);gameRef.current=next;replay.current=[frame(next)];setGame(next);setHistory([next.lastAction]);setPendingWildId(null);setNotice("");setRevealedSeat(null)
   }
   function backToSetup(){
     if(game&&game.winner===null&&!window.confirm("Leave this match? Your progress will be lost."))return;
@@ -157,7 +159,7 @@ function App({initialCount=null,initialMode=""}={}){
   if(!guestName)return <main className="login-shell">
     <div className="login-card">
       <div className="login-art"><Brand/><HeroCards/></div>
-      <div className="login-text"><div><p className="eyebrow">COLOR CLASH · V60</p><h1>Enter the arena</h1><p>Enter a name to play or start a room with chat and voice.</p></div>
+      <div className="login-text"><div><p className="eyebrow">COLOR CLASH · V100</p><h1>Enter the arena</h1><p>Enter a name to play or start a room with chat and voice.</p></div>
         <form onSubmit={e=>{e.preventDefault();const name=nameInput.trim();if(!name)return setNotice("Please enter your name.");localStorage.setItem("guestName",name);setGuestName(name);setNotice("");if(e.nativeEvent.submitter?.name==="talk")window.location.assign("/online?mode=create");}}>
           <label className="field"><span>Player name</span><input required maxLength={12} value={nameInput} onChange={e=>setNameInput(e.target.value)} placeholder="Enter your name" autoComplete="nickname"/></label>
           {notice&&<div className="notice" role="alert">{notice}</div>}<Button type="submit" className="btn-wide">Enter Color Clash →</Button>
@@ -180,13 +182,13 @@ function App({initialCount=null,initialMode=""}={}){
     </section>
     {modal==="deck"&&<Modal title="Choose your mode" onClose={()=>setModal(null)}>
       <div className="deck-step pick-dialog">
-        <p className="eyebrow">{seats.length} PLAYERS · V60</p>
+        <p className="eyebrow">{seats.length} PLAYERS · V100</p>
         <Modes mode={mode} change={setMode}/>
         <Button disabled={!mode} onClick={()=>{if(team&&![4,6].includes(seats.length)){setSeats(["human","master","master","master"]);setModal(null);return}setModal(null);startGame()}}>{mode?"Start "+mode:"Select a mode"}</Button>
         <Button variant="ghost" onClick={()=>setModal(null)}>Back to player settings</Button>
       </div>
     </Modal>}
-    {initialMode&&mode&&picked?<section className="launch-now"><p className="eyebrow">COLOR CLASH · V60 · {seats.length} PLAYERS</p><h1>{mode}</h1><Button onClick={startGame}>Play {mode} →</Button></section>:<section className="hero"><div className="hero-copy"><p className="eyebrow">COLOR CLASH · V60</p><h1>Ready to <span>clash?</span></h1><p>Pick the number of players, then choose your mode.</p></div><HeroCards/></section>}
+    {initialMode&&mode&&picked?<section className="launch-now"><p className="eyebrow">COLOR CLASH · V100 · {seats.length} PLAYERS</p><h1>{mode}</h1><Button onClick={startGame}>Play {mode} →</Button></section>:<section className="hero"><div className="hero-copy"><p className="eyebrow">COLOR CLASH · V100</p><h1>Ready to <span>clash?</span></h1><p>Pick the number of players, then choose your mode.</p></div><HeroCards/></section>}
     <div className="menu-grid">
       <section className="panel stack"><div className="section-head"><h2>Local match</h2>{picked&&<span className="room-tag">{seats.length} players</span>}</div>
         {team&&<div className="two-buttons">{[4,6,8].map(n=><Button key={n} variant={seats.length===n?"success":"secondary"} onClick={()=>setSeats(Array.from({length:n},(_,i)=>i?"medium":"human"))}>{n/2} v {n/2}</Button>)}</div>}
@@ -204,19 +206,19 @@ function App({initialCount=null,initialMode=""}={}){
           </section>
         <label className="field"><span>More modes</span><select value={!mode||modes.includes(mode)?"":mode} onChange={e=>{setMode(e.target.value);if(e.target.value==="Teams"&&![4,6,8].includes(seats.length))setSeats(["human","medium","medium","medium"]);}}><option disabled value="">Other ways to play</option>{["Blitz","Custom","Practice","Teams","Tournament"].map(m=><option key={m}>{m}</option>)}</select></label>
         <p>{{Classic:"15 seconds per turn.",Blitz:"5 seconds per turn.",Practice:"No timer. Try a move at your own pace.",Teams:"Alternate seats form teams A and B. Either teammate can win.",Tournament:"First player to win two rounds wins the series.",Custom:"Choose your time limit and starting hand."}[mode]}</p>
-        {mode==="Custom"&&<div className="two-buttons"><label className="field">Seconds<select value={seconds} onChange={e=>setSeconds(+e.target.value)}>{[0,5,10,15,20,30,60].map(v=><option key={v} value={v}>{v||"Unlimited"}</option>)}</select></label><label className="field">Cards<select value={size} onChange={e=>setSize(+e.target.value)}>{[5,7,9].map(v=><option key={v}>{v}</option>)}</select></label></div>}
+        {mode==="Custom"&&<div className="stack"><label><input type="checkbox" checked={custom.stack} onChange={e=>setCustom(c=>({...c,stack:e.target.checked}))}/> Stack draw attacks</label><label className="field">Draw penalty<select value={custom.drawCount} onChange={e=>setCustom(c=>({...c,drawCount:+e.target.value}))}>{[1,2,3].map(n=><option key={n}>{n}</option>)}</select></label><label><input type="checkbox" checked={custom.unoPenalty} onChange={e=>setCustom(c=>({...c,unoPenalty:e.target.checked}))}/> One-card catch penalty</label><div className="two-buttons"><label className="field">Seconds<select value={seconds} onChange={e=>setSeconds(+e.target.value)}>{[0,5,10,15,20,30,60].map(v=><option key={v} value={v}>{v||"Unlimited"}</option>)}</select></label><label className="field">Cards<select value={size} onChange={e=>setSize(+e.target.value)}>{[5,7,9].map(v=><option key={v}>{v}</option>)}</select></label></div></div>}
         <details><summary>Players & AI settings</summary><div className="field"><div className="seat-config">{seats.map((s,i)=><label className="seat-setting" key={i}><span className="seat-name">Player {i+1} {team&&(i%2?"B":"A")}</span><select aria-label={`Player ${i+1} type`} value={s} onChange={e=>setSeats(old=>old.map((v,j)=>j===i?e.target.value:v))}>{Object.entries(SEAT_LABELS).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>)}</div></div></details>
         <Button className="btn-wide" onClick={()=>mode?startGame():setModal("deck")}>{humanSeatCount===1?"Start solo match":humanSeatCount===0?"Start AI showdown":"Start local match"} · {mode||"Choose a mode"} →</Button>
         </> : <p role="status">Select 2–10 players to see the game modes.</p>}
       </section>
       <div className="stack">
-        <section className="panel stack"><h2>Campaign</h2><p>Win each challenge to unlock the next arena.</p>{challenges.map(([m,n,ai],i)=><Button key={m} disabled={i>Number(localStorage.getItem("ccCampaign:"+guestName)||0)} variant="secondary" onClick={()=>startChallenge(i)}>{i+1}. {m} · {n-1} {ai} AI</Button>)}</section>
+        <section className="panel stack"><h2>Campaign</h2><Button variant="secondary" onClick={()=>setModal("tutorial")}>Interactive tutorial</Button><p>Win each challenge to unlock the next arena.</p>{challenges.map(([m,n,ai],i)=><Button key={m} disabled={i>Number(localStorage.getItem("ccCampaign:"+guestName)||0)} variant="secondary" onClick={()=>startChallenge(i)}>{i+1}. {m} · {n-1} {ai} AI{i===challenges.length-1?" · Final boss":""}</Button>)}</section>
         <section className="panel stack"><div className="field-row"><b>{guestName} · Level {1+Math.floor(profile(guestName).xp/200)}</b><Button variant="secondary" onClick={()=>setModal("profile")}>My profile</Button></div></section>
         {location.protocol!=="file:"&&<section className="panel stack"><div className="section-head"><h2>Online multiplayer</h2><span className="connection-chip online"><i/>2–10 players</span></div><Button onClick={()=>window.location.assign("/online?deck="+encodeURIComponent(mode))}>Quick match & ranked</Button><small>Room chat and optional voice calls included.</small><Button variant="success" className="btn-wide" onClick={()=>window.location.assign("/online?mode=create&deck="+encodeURIComponent(mode))}>＋ Create online room · {modes.includes(mode)?mode:"Classic"}</Button><div className="split-line"/><form className="stack" onSubmit={joinRoom}><label className="field"><span>Room code</span><input className="room-code-input" required maxLength={4} value={joinCodeInput} onChange={e=>setJoinCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))} placeholder="ABCD"/></label><Button variant="secondary" type="submit" className="btn-wide">Join room →</Button></form>{notice&&<div className="notice" role="status">{notice}</div>}</section>}
         <section className="stack"><Button variant="secondary" onClick={()=>setModal("scores")}>View rankings</Button></section>
       </div>
     </div>
-    {modal==="profile"&&<Modal title={guestName} onClose={()=>setModal(null)}><Profile name={guestName}/></Modal>}
+    {modal==="tutorial"&&<Modal title={prefs.language==="hi"?"खेल सीखें":"Interactive tutorial"} onClose={()=>setModal(null)}><Tutorial language={prefs.language} onClose={()=>setModal(null)}/></Modal>}{modal==="profile"&&<Modal title={guestName} onClose={()=>setModal(null)}><Profile name={guestName}/></Modal>}
     {modal==="scores"&&<Modal title="Local-match leaderboard" onClose={()=>setModal(null)}><ScoreList scores={leaderboard} loading={scoresLoading} error={scoreError}/></Modal>}
     {dialogs}
   </div>;

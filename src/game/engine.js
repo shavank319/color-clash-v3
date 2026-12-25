@@ -1,3 +1,4 @@
+import {normalizeRules} from "./rules.js";
 import {extraFlipDeck,openingDeck,turnOver,attacks} from "./modes.js";
 import { shuffle } from "./deck.js";
 import { dealGame } from "./deal.js";
@@ -31,7 +32,7 @@ export function describeCard(card) {
 // or the same number or symbol as the top card. Wilds are always allowed,
 // except Wild Draw Four when the hand has a card of the current colour.
 export function canPlay(card, hand, topCard, currentColor, state={}) {
-  if(state.debt)return !!attacks[card.type] || (state.mode==="Chaos" && card.type==="reverse" && !state.usedCounter?.includes(state.currentPlayer));
+  if(state.debt)return card.type==="shield" || !!attacks[card.type] || (state.mode==="Chaos" && card.type==="reverse" && !state.usedCounter?.includes(state.currentPlayer));
   if(state.limit && card.type==="wild4")return true;
   if (card.type === "wild") return true;
   if (card.type === "wild4") return !hand.some((c) => c.color === currentColor);
@@ -89,6 +90,7 @@ export function callUno(state, player) {
 export function catchUno(state, player) {
   const offender = state.unoPending;
   if (state.winner !== null || offender == null || offender === player || !state.hands[player] || state.out?.includes(player)) return state;
+  if(state.rules?.unoPenalty===false)return {...state,unoPending:null,lastEvent:event(state,"catch",{actor:player,target:offender,amount:0}),lastAction:"One-card reminder."};
   const before = state.hands[offender].length;
   const next = giveCards(state, offender, 2);
   const drawn = next.hands[offender].length - before;
@@ -106,10 +108,12 @@ function applyEffect(state, card) {
     const counter={...state,direction:-state.direction,usedCounter:[...(state.usedCounter||[]),state.currentPlayer]}
     return {state:endTurn(counter),note:"Counter! The stack reverses."}
   }
-  if(state.limit && attacks[card.type]){
+  if((state.limit||state.rules?.stack) && attacks[card.type]){
     const debt=state.debt+attacks[card.type];
     return {state:endTurn({...state,debt}),note:"Stack an attack or draw "+debt+"."};
   }
+  if(card.type==="shield")return {state:endTurn({...state,debt:0}),note:"Shield clears the pending attack."};
+  if(card.type==="pulse")return {state:endTurn(state,state.numPlayers),note:"Pulse grants a second turn."};
   if(card.type==="mystery"){
     const effect=(card.id+state.turnNumber)%3
     if(effect===0)return {state:endTurn(state,2),note:"Mystery skips the next player."}
@@ -244,7 +248,7 @@ export function drawForCurrentPlayer(state) {
   if (state.winner !== null) return state;
 
   const player = state.currentPlayer;
-  const drawn = giveCards(state, player, state.limit?Math.min(state.debt||1,state.limit-state.hands[player].length):1);
+  const drawn = giveCards(state, player, state.limit?Math.min(state.debt||1,state.limit-state.hands[player].length):state.debt||state.rules?.drawCount||1);
   if(state.limit){
     const count=drawn.hands[player].length;
     const lost=count>=state.limit;
@@ -260,14 +264,14 @@ export function drawForCurrentPlayer(state) {
       lastAction:playerName(player)+" drew "+amount+(lost?" and was knocked out!":".")};
   }
   return {
-    ...endTurn(drawn, 1),
+    ...endTurn(drawn, 1),debt:0,
     lastEvent: event(state, "draw", {actor:player,target:player,amount:drawn.hands[player].length-state.hands[player].length}),
     turnNumber: (state.turnNumber ?? 0) + 1,
     unoPending: null,
     unoCalledBy: null,
     lastAction: drawn.hands[player].length === state.hands[player].length
       ? `${playerName(player)} cannot draw; the pile is empty. Turn passed.`
-      : `${playerName(player)} drew a card.`,
+      : `${playerName(player)} drew ${drawn.hands[player].length-state.hands[player].length} card(s).`,
   };
 }
 
@@ -279,7 +283,7 @@ export function expireTurn(state) {
 }
 
 // Starts a new game: deals the hands, then applies the first card's effect.
-export function createGame(numPlayers, size=7, mode="Classic") {
+export function createGame(numPlayers, size=7, mode="Classic",custom={}) {
   if(![5,7,9].includes(size))throw new RangeError("Choose 5, 7 or 9 cards");
   if (!Number.isInteger(numPlayers) || numPlayers < 2 || numPlayers > 10) {
     throw new RangeError("Color Clash supports 2–10 players.");
@@ -295,7 +299,7 @@ export function createGame(numPlayers, size=7, mode="Classic") {
   const start = discardPile[discardPile.length - 1];
 
   const base = {
-    mode,dark:false,out:[],debt:0,limit:mode==="Survival"?12:mode==="Battle Royale"?15:mode==="Chaos"?18:0,
+    mode,rules:normalizeRules(custom,mode),dark:false,out:[],debt:0,limit:mode==="Survival"?12:mode==="Battle Royale"?15:mode==="Chaos"?18:0,
     numPlayers,
     hands,
     drawPile,

@@ -1,26 +1,11 @@
-# Color Clash V60
-
-Extract the whole ZIP into a new folder. Keep V20 as a backup.
-
-## Play
-
-- On Windows, double-click Start-Color-Clash.cmd. Keep the terminal open. The first run needs Node 24 or 26 and internet access. Open http://localhost:3012 if necessary.
-- For solo or pass-and-play without installing anything, open Color-Clash-V60-Offline.html in a modern browser.
-- For online play on separate devices, deploy as described in DEPLOY.md. Use the same HTTPS website on every device. A localhost link only works on its own computer.
-
-## Try the update
-
-1. Open Online and choose your game mode. Under Play online choose Room format, then Private cup. Pick two or three wins and create the cup. Invite up to nine friends with the code, link or QR. Cups are unlisted and spectator access is disabled. Anyone with the code can join before play begins.
-2. After each round everyone votes to continue. The first player to reach the target wins. A new series starts by unanimous vote. Leaving or exceeding the reconnect window resets the standings. Lobby seats are held for two minutes and active seats for 30 seconds.
-3. Open Account & friends. Save your private key securely. Add a friend by handle and have them accept. With both players signed in on the online screen, create a room and select Invite next to an available friend. Invitations expire after one minute.
-4. Claim a daily reward for 20 XP. Every seventh consecutive UTC day earns 100 XP instead. Use Ranked duel for competitive play and Ranked leaderboard for your position.
-5. Open Settings to choose a card skin, avatar and table. Choose your avatar before entering Online. During a game use Chat above your hand for instant reactions. Join voice with permission, then open Chat for volume and mute controls. Music gets quieter automatically. A headphone test on two networks is recommended.
-6. Use Settings to install from a supported browser. Installed shortcuts depend on the platform. Allow the first load to finish before going offline. Online rooms, rankings and calls need connectivity.
-
-## New in V60
-
-- Select a player count, then choose one of the nine decks, or try the six solo Campaign challenges.
-- Online: choose a deck, enter a room or find a match. Team Battle uses 4 or 6 seats. Public cups are opt-in. Browse public rooms to join or watch non-cup matches.
-- Sign in to see the Community hub. Earn virtual coins by completing online matches and mission milestones. Search players, create a club, chat and equip purchased cosmetics. Report abuse or block community messages.
-- Settings include graphics quality and optional spoken announcements. All original sound and voice toggles remain.
-- Save your account key and recovery code. Keep them private.
+# Start Color Clash V100
+1. Extract the ZIP into a new folder. Keep V60 and your existing account key as backup.
+2. Double-click Start-Color-Clash.cmd. The launcher chooses port 3012 or the next free port (up to 3031). Wait for the build and follow the exact URL printed in the terminal. No need to stop the older game.
+3. For offline play, open Color-Clash-V100-Offline.html. It includes local game modes and campaign. Server features require the Node server.
+4. For online play on separate devices, deploy one service using DEPLOY.md. The local launcher is bound to loopback for safety. It is not a public server.
+5. Select player count followed by deck. Try Pulse Arena: a matching Pulse gives an extra turn, Shield clears the attack. Select Casual Classic custom rules in room settings, or local Custom mode.
+6. Online: create a room or join with code. For casual matches enable bot continuation before starting if desired. No reward for a permanent bot-assisted match.
+7. For 2v2, choose Team Battle then Ranked 2v2. In the community hub sign in, review account statistics, recent replays, send a private message to a mutual friend or equip a purchased cosmetic.
+8. In the scheduled competition panel create a four-player bracket. Share the code. Four signed-in players join, host starts at the scheduled time, then each pair selects Play my match. After winning, leave the room before playing the final.
+9. Optional Google linkage and device preferences are under Account & friends. Settings include holographic cards and English/Hindi tutorials and announcements.
+10. Read TEST_RESULTS and FEATURES for limitations. Test on separate devices before public release.

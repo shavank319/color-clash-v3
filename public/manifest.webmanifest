@@ -2,7 +2,7 @@
   "id": "/", "name": "Color Clash", "short_name":"Color Clash",
   "start_url": "/", "scope": "/", "display":"standalone",
   "background_color":"#10121f", "theme_color":"#10121f",
-  "description":"Play four card modes with friends or bots.",
+  "description":"Play Color Clash with friends or bots.",
   "shortcuts":[{"name":"Online rooms","url":"/online"},{"name":"Join a friend","url":"/online#join-friend"}],
   "icons":[
     {"src":"/clash-192.png","sizes":"192x192","type":"image/png"},

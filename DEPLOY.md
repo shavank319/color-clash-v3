@@ -20,13 +20,13 @@ Use the port Render supplies. For a single service leave VITE_SOCKET_URL unset a
 
 ## Release
 
-Merge the reviewed branch into main. If automatic deployment is off, use Manual Deploy and Deploy latest commit on the existing service. Wait for Live, then open https://color-clash-v3-online.onrender.com/health and check for OK. Verify V60 at the game URL in a private window. If an older installed app remains open, close all its tabs and reopen it. Do not clear local storage without saving your account key.
+Merge the reviewed branch into main. If automatic deployment is off, use Manual Deploy and Deploy latest commit on the existing service. Wait for Live, then open https://color-clash-v3-online.onrender.com/health and check for OK. Verify V100 at the game URL in a private window. If an older installed app remains open, close all its tabs and reopen it. Do not clear local storage without saving your account key.
 
 Invite a second player over HTTPS. Check the timer, play and draw, and use Chat and Voice call above the hand. Verify both microphones, mute, leave, reconnect, and rematch. Test on separate networks. Inspect each mode. To roll back, revert the merged pull request on GitHub and deploy the revert. Restore any previous Render settings if necessary. Code rollback does not restore stored data.
 
 ## Optional services and operations
 
-- Google sign-in: set PUBLIC_ORIGIN to the exact HTTPS service origin, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your own OAuth Web client credentials. Register the exact callback URL https://color-clash-v3-online.onrender.com/auth/google/callback. Keep consent configuration and credentials private. Google sign-in creates a separate account keyed by Google subject. It does not link existing access-key accounts automatically. The default is disabled.
+- Google sign-in: set PUBLIC_ORIGIN to the exact HTTPS service origin, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your own OAuth Web client credentials. Register the exact callback URL https://color-clash-v3-online.onrender.com/auth/google/callback. Keep consent configuration and credentials private. Google sign-in creates a separate account keyed by Google subject. Use Link Google to this account while signed in to link an existing access-key account. Two existing accounts are never automatically merged. The default is disabled.
 - Recovery: in Account & friends save a private one-time recovery code somewhere offline. Redeem it with the same handle to rotate the access key. Old keys are revoked. Do not share access or recovery keys.
 - Storage: set ACCOUNT_DB and SCORE_FILE to persistent disk paths. Back up before every deployment. Stop match traffic and run `node scripts/backup.mjs /path/to/new-backup-folder` with the existing environment variables. Test restoration on a separate instance before replacing existing data. The backup includes SQLite and score files. No external cloud service has been provisioned.
 - Voice: optional TURN_URLS and TURN_SECRET must point at your own configured shared-secret relay. Test audio on two actual devices on different networks. Do not add relay credentials to the frontend.
@@ -35,3 +35,14 @@ Invite a second player over HTTPS. Check the timer, play and draw, and use Chat 
 - Android and Windows: install the PWA from the supported browser. A signed Android TWA release needs an Android SDK, signing key, verified site association and store account. A signed native Windows package needs a packaging tool and signing certificate. No such binaries are included. The Windows CMD launcher starts the local game.
 
 The branch is for review. Do not merge before backing up existing storage and testing on a staging service. Merging may trigger automatic deployment. The existing website is unchanged until you choose to deploy.
+
+## V100 rollout and restore
+Keep the same primary public URL https://color-clash-v3-online.onrender.com/online. V60 has been merged into main, so review the new V100 draft pull request based on that revision. Alternatively use source files from the new ZIP, excluding dist, generated offline pages, node_modules, credentials and databases. Check the Git diff before merging; Render may automatically deploy on main updates.
+
+The V100 launcher is local-only and selects a free port, avoiding the V60 EADDRINUSE conflict. The Render service continues using npm start and the assigned PORT. Do not use npm run local on Render.
+
+Back up `ACCOUNT_DB` and `SCORE_FILE` with the existing backup script. Test a restoration into a NEW directory:
+```
+node scripts/restore-check.mjs path/to/backup path/to/new-restore-test
+```
+Run this on a copy, never overwrite the running database. For a recurring backup, configure a host scheduler and encrypted offsite transfer with a private retention policy; this archive does not provision them. Keep a single instance until distributed room state is developed. Brackets are held in memory and expire after their scheduled time plus 24 hours; a server restart interrupts them. Schedule deployment outside active competitions.

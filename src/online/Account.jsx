@@ -2,7 +2,7 @@ import {useState,useEffect} from "react"
 import {socket} from "./socket"
 import Button from "../components/Button"
 export function tier(r){return ["Bronze","Silver","Gold","Platinum","Diamond","Master","Grandmaster"][Math.min(6,Math.floor(r/500))]}
-export default function Account({connected,setName}){
+export default function Account({connected,setName,prefs,setPrefs}){
 
  const [google,setGoogle]=useState(false)
  useEffect(()=>{fetch("/auth/config").then(r=>r.json()).then(r=>setGoogle(r.google)).catch(()=>{})},[])
@@ -14,6 +14,13 @@ export default function Account({connected,setName}){
  function activateKey(k){
    if(!/^[a-f0-9]{48}$/.test(k))return note("Check your access key.")
    localStorage.setItem("ccAccess",k);setKey(k);socket.disconnect().connect()
+ }
+ function sync(action){
+  socket.timeout(5000).emit("community",{action,prefs},(err,r)=>{if(err||!r?.ok)return note(r?.error||"Sync failed.");if(action==="syncLoad"){if(!r.data)return note("No saved preferences.");setPrefs(p=>({...p,...r.data.prefs}));note("Saved settings restored.")}else note("Settings saved to account.")})
+ }
+ async function linkGoogle(){
+  if(!window.confirm("Link your Google identity to this existing Color Clash account?"))return
+  try{const r=await fetch("/auth/google/link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})}),data=await r.json();if(!r.ok||!data.url)throw Error(data.error||"Link failed");location.assign(data.url)}catch(e){note(e.message)}
  }
  function request(action,target=handle){
    socket.timeout(5000).emit("account",{action,handle:target},(err,r)=>{
@@ -39,7 +46,7 @@ export default function Account({connected,setName}){
  <label className="field">Private access key<input type="password" autoComplete="off" readOnly={!!user} value={key} onChange={e=>setKey(e.target.value.trim())}/></label>
  {!user?<><Button onClick={()=>activateKey(key)}>Sign in with key</Button><label className="field">Recovery code<input type="password" value={recovery} onChange={e=>setRecovery(e.target.value.trim())}/></label><Button variant="secondary" onClick={()=>socket.timeout(5000).emit("account",{action:"recover",handle,code:recovery},(err,r)=>err||!r?.key?note(r?.error||"Recovery failed."):activateKey(r.key))}>Recover account using handle</Button></>:<>
  <Button variant="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(key);note("Private key copied. Store it securely.")}catch{note("Select the key field and copy manually.")}}}>Copy my private key</Button>
- <Button variant="secondary" onClick={()=>request("backup")}>Generate one-time recovery code</Button>{recovery&&<label className="field">Save this recovery code privately<input readOnly value={recovery}/></label>}
+ {google&&<Button variant="secondary" onClick={linkGoogle}>Link Google to this account</Button>}<div className="two-buttons"><Button variant="secondary" onClick={()=>sync("syncSave")}>Save device settings to account</Button><Button variant="secondary" onClick={()=>sync("syncLoad")}>Restore account settings</Button></div><Button variant="secondary" onClick={()=>request("backup")}>Generate one-time recovery code</Button>{recovery&&<label className="field">Save this recovery code privately<input readOnly value={recovery}/></label>}
  <strong>{user.games} online games · {user.wins} wins · Level {1+Math.floor(user.xp/200)}</strong>
  <progress style={{width:"100%",accentColor:"var(--accent)"}} max={7} value={user.claimed===user.day&&user.streak%7===0?7:user.streak%7} aria-label="Progress toward seventh-day reward"/>
  <small>{user.streak} consecutive days · 100 XP every seventh day · Resets at midnight UTC</small>

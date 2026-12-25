@@ -155,7 +155,15 @@ function chooseMaster(state,options){
  }
  return best
 }
-const CHOOSERS = {master:chooseMaster,aggressive:personality("aggressive"),defensive:personality("defensive"),strategic:personality("strategic"),random:(s,o)=>pickRandom([chooseEasy,chooseHard,chooseMedium])(s,o),expert:(s,o)=>o.some(c=>c.type==="swap")&&s.hands[s.currentPlayer].length<4&&o.some(c=>c.type!=="swap")?chooseHard(s,o.filter(c=>c.type!=="swap")):chooseHard(s,o), easy: chooseEasy, medium: chooseMedium, hard: chooseHard };
+function adaptive(state,options){
+ const me=state.currentPlayer,hand=state.hands[me],danger=Math.min(...state.hands.filter((_,i)=>i!==me&&!state.out?.includes(i)).map(x=>x.length));
+ if(danger<=2)return chooseMaster(state,options);
+ const colors=colourCounts(hand),recent=state.discardPile.slice(-8);
+ const score=c=>mediumPriority(c)+3*(colors[c.color]||0)-recent.filter(x=>x.color===c.color).length*2+(c.type==="pulse"?18:0);
+ const card=options.slice().sort((a,b)=>score(b)-score(a))[0];
+ return {cardId:card.id,colour:isWild(card)?bestColour(hand):null};
+}
+const CHOOSERS = {adaptive,master:chooseMaster,aggressive:personality("aggressive"),defensive:personality("defensive"),strategic:personality("strategic"),random:(s,o)=>pickRandom([chooseEasy,chooseHard,chooseMedium])(s,o),expert:(s,o)=>o.some(c=>c.type==="swap")&&s.hands[s.currentPlayer].length<4&&o.some(c=>c.type!=="swap")?chooseHard(s,o.filter(c=>c.type!=="swap")):chooseHard(s,o), easy: chooseEasy, medium: chooseMedium, hard: chooseHard };
 
 // Makes one move for the current player (an AI seat). Returns the updated game state.
 // If the AI has no legal card, it draws instead.

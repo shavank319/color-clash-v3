@@ -1,5 +1,5 @@
 import {buildDeck,shuffle} from "./deck.js"
-export const modes=["Classic","Dimension Flip","Chaos","Survival","Speed Clash","Team Battle","Mystery Cards","Hardcore","Battle Royale"]
+export const modes=["Classic","Dimension Flip","Chaos","Survival","Speed Clash","Team Battle","Mystery Cards","Hardcore","Battle Royale","Pulse Arena"]
 export const modeClock=mode=>mode==="Speed Clash"?5:15
 export const teamMode=mode=>mode==="Team Battle"||mode==="Teams"
 export const info={
@@ -11,6 +11,7 @@ export const info={
  "Mystery Cards":"Mystery ✧ resolves one of three effects: skip, reverse, or draw two.",
  Hardcore:"Classic with nine-card hands and two-card timeout penalties.",
  "Battle Royale":"Last standing. At 15 cards you are eliminated. Empty a hand to attack everyone.",
+ "Pulse Arena":"Play Pulse to take another turn or Shield to clear an attack. Empty your hand to win.",
  Survival:"Last player standing wins. At 12 cards you are out. Empty your hand to hit every rival with +4 and refill to 3."
 }
 export function variantDeck(mode){
@@ -18,6 +19,7 @@ export function variantDeck(mode){
  const add=(color,value,type)=>deck.push({color,value,type,id:deck.length})
  for(const color of ["red","green","yellow","blue"]){
    if(mode==="Dimension Flip")for(let i=0;i<3;i++)add(color,"↻","flip")
+   if(mode==="Pulse Arena"){for(let i=0;i<2;i++){add(color,"◈","pulse");add(color,"◇","shield")}}
    if(mode==="Mystery Cards")for(let i=0;i<2;i++)add(color,"✧","mystery")
    if(mode==="Battle Royale"||mode==="Survival"){add(color,"+2","draw2");add(color,"+3","surge")}
    if(mode==="Chaos"){

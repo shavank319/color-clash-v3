@@ -24,7 +24,7 @@ class FakeContext {
   async resume(){this.state="running"}
   async close(){this.state="closed";FakeContext.closed++}
 }
-test("original synthesizer schedules all 18 effects only after user audio unlock",async()=>{
+test("original synthesizer schedules all procedural effects only after user audio unlock",async()=>{
   const audio=createSoundEngine(FakeContext);
   assert.equal(audio.play("play"),false);
   assert.equal(await audio.unlock(),true);

@@ -1,6 +1,6 @@
 // Original procedural audio. No samples, external URLs, or copyrighted melodies.
 // Frequencies, envelopes and timings are deliberately short and gentle.
-export const SOUND_KINDS = ["click","play","draw","turn","tick","timeout","skip","reverse","draw2","wild4","wild","uno","catch","start","win","lose","join","invalid"];
+export const SOUND_KINDS = ["click","play","draw","turn","tick","timeout","skip","reverse","draw2","wild4","wild","uno","catch","start","win","lose","join","invalid","pulse","shield","mystery","wave"];
 const clamp = n => Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
 export function createSoundEngine(Context) {
   let ctx, effects, noise, disposed = false;
@@ -84,6 +84,10 @@ export function createSoundEngine(Context) {
       case "win": [523,659,784,880,1047].forEach((f,i)=>n(f,f,.39,.085,i*.14));n(262,262,.85,.08,.42,"sine");break;
       case "lose": [440,349,294].forEach((f,i)=>n(f,f*.97,.35,.075,i*.18,"sine"));break;
       case "join": n(520,680,.12,.075);n(830,960,.16,.08,.1);break;
+      case "pulse": n(350,950,.18,.09);n(700,1200,.16,.07,.1);break;
+      case "shield": swish(t,.2,1000,.08);n(290,175,.24,.12,0,"sine");break;
+      case "mystery": n(444,780,.12,.08);n(690,400,.15,.07,.12);break;
+      case "wave": swish(t,.3,1100,.11);n(180,55,.28,.13,0,"sawtooth");break;
       case "invalid": n(240,180,.09,.07,0,"sine");break;
     }
     return true;

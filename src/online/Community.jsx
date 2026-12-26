@@ -1,3 +1,4 @@
+import EventPanel from "./EventPanel"
 import {useEffect,useState} from "react"
 import {socket} from "./socket"
 import Button from "../components/Button"
@@ -15,7 +16,7 @@ export default function Community({connected,setPrefs}){
    if(action==="search"){setPlayers(r.players);return}
    if(action==="admin"){setAdmin(r);return}
    setData(r)
-   if(action==="collectionEquip"&&r.collection&&setPrefs)setPrefs(p=>({...p,collection:{...p.collection,...r.collection}}))
+   if((action==="collectionEquip"||action==="me")&&r.collection&&setPrefs)setPrefs(p=>({...p,collection:{...p.collection,...r.collection}}))
    if(r.equipped){localStorage.setItem("ccClubSkin",r.equipped);document.documentElement.dataset.clubskin=r.equipped}
    if(["resolve","ban","unban"].includes(action))request("admin")
   })
@@ -32,10 +33,12 @@ export default function Community({connected,setPrefs}){
  {!data?<p>Sign in with an account to access the community. <button onClick={()=>request("me")}>Refresh</button></p>:<>
  <div className="hub-stats"><div><strong>{data.coins}</strong><small>Coins</small></div><div><strong>{data.missions.daily}/3</strong><small>Daily matches</small></div><div><strong>{data.missions.weekly}/5</strong><small>Weekly wins</small></div></div>
  <p>Earn 25 bonus coins for 3 daily matches, 100 for 5 weekly wins and 200 for 15 monthly wins. No money or paid random rewards.</p>
+ <EventPanel data={data} request={request}/><details className="hub-panel"><summary>Friends ranking</summary>{data.friendsRanking?.map((x,i)=><div className="score-row" key={x.handle}><span>{i+1}. @{x.handle}</span><b>{x.wins} wins · {x.xp} XP</b></div>)}</details>
  <div className="hub-grid">
  {data.season&&<section className="hub-panel"><h3>Free season rewards</h3><p>{data.season.wins} wins · {data.season.games} matches this UTC month</p>{data.season.tiers.map(t=><label key={t.wins} className="field">{t.wins} wins · {t.coins} coins {data.season.wins>=t.wins?"· Earned":""}<progress max={t.wins} value={Math.min(t.wins,data.season.wins)}/></label>)}</section>}<section className="hub-panel"><h3>Cosmetic shop</h3>{Object.entries(data.catalog).map(([item,cost])=><div key={item} className="field-row"><span className={"shop-swatch "+item.toLowerCase()}>{item}</span><Button variant="secondary" disabled={data.owned.includes(item)||data.coins<cost} onClick={()=>request("buy",{item})}>{data.owned.includes(item)?"Owned":cost+" coins"}</Button>{data.owned.includes(item)&&<Button variant="ghost" disabled={data.equipped===item} onClick={()=>request("equip",{item})}>{data.equipped===item?"Equipped":"Equip"}</Button>}</div>)}</section>
  <section className="hub-panel"><h3>Account collection</h3><label className="field">Category<select value={kind} onChange={e=>setKind(e.target.value)}>{Object.keys(collections).map(k=><option key={k}>{k}</option>)}</select></label><div className="collect-grid">{items.filter(i=>i.kind===kind).map(i=><div className="collect-item" key={i.id} style={itemStyle(i)}><span className="collect-swatch"/><b>{i.name}</b>{data.owned.includes(i.id)?<Button disabled={data.collection?.[kind]===i.id} onClick={()=>request("collectionEquip",{item:i.id})}>{data.collection?.[kind]===i.id?"Equipped":"Equip"}</Button>:<Button disabled={data.xp<200*(i.level-1)||data.coins<collectionPrice(i)} onClick={()=>request("collectionBuy",{item:i.id})}>{collectionPrice(i)} coins · L{i.level}</Button>}</div>)}</div></section>
- <section className="hub-panel"><h3>Find players &amp; clubs</h3><label className="field">Player handle or club name<input maxLength={18} value={target} onChange={e=>setTarget(e.target.value)}/></label>
+ <section className="hub-panel"><h3>Club roster</h3>{data.clubRoster?.map(m=><div className="field-row" key={m.handle}><span>@{m.handle} · {m.role}</span>{m.role!=="leader"&&<div className="hub-actions"><Button variant="ghost" onClick={()=>request("clubRole",{target:m.handle,role:m.role==="officer"?"member":"officer"})}>{m.role==="officer"?"Member":"Officer"}</Button><Button variant="danger" onClick={()=>request("clubKick",{target:m.handle})}>Remove</Button></div>}</div>)}</section>
+<section className="hub-panel"><h3>Find players &amp; clubs</h3><label className="field">Player handle or club name<input maxLength={18} value={target} onChange={e=>setTarget(e.target.value)}/></label>
  <div className="hub-actions"><Button variant="secondary" onClick={()=>request("search")}>Find players</Button><Button variant="secondary" onClick={()=>request("block")}>Block</Button><Button variant="secondary" onClick={()=>request("unblock")}>Unblock</Button><Button variant="danger" onClick={()=>{const reason=window.prompt("Reason for reporting this player (4–300 characters)");if(reason)request("report",{reason})}}>Report</Button></div>
  {players.map(p=><div className="field-row" key={p.handle}><button onClick={()=>setTarget(p.handle)}>@{p.handle}</button><small>{p.wins} wins</small></div>)}
  <small>Badges: {data.badges?.join(", ")||"None yet"}</small><small>Blocked: {data.blocked.join(", ")||"None"}</small>

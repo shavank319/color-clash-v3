@@ -1,7 +1,10 @@
-# Color Clash V300 — development candidate
+# Color Clash V400 — development candidate
 A combined V101–V200 development cycle based on V100. Ten original Color Clash game modes, accounts, 15-second default timer, room creation and joins, Dimension Flip outward faces and unlimited hand size, chat and opt-in voice preserved.
 
-## What's changed in V300
+## What changed in V400
+- Parties, UTC event missions, club roles, friends leaderboard, mode practice and three original tracks. See CHANGELOG-V400.md, PROGRESS-V400.md and TEST-REPORT-V400.md.
+
+## Retained V300 changes
 - 19 selectable modes (nine new original variants and the existing Battle Royale upgraded); Classic still defaults to 15 seconds.
 - Five AI levels and eight named personalities, with opponent scoring based on public information.
 - Responsive design polish and a 240-entry procedural cosmetic catalog. Local progression and account-owned purchases are separate.
@@ -30,6 +33,6 @@ On other platforms: run npm ci --include=dev, npm run build, npm run local. Use 
 - Account export and confirmed deletion, push-to-talk and per-player volume, color symbols, data saver, free seasonal reward tiers, new earned skins, Elo placements and help/bug reporting.
 
 ## Verification and deployment
-Read FEATURES.md and TEST_RESULTS.txt before deployment. Existing earlier roadmap coverage in FEATURES-V21-V60.md and FEATURES-V61-V100.md. Read DEPLOY.md for the existing Render service. This archive does not deploy the live service. Review the V300 draft pull request and test on a staging checkout before merging.
+Read FEATURES.md and TEST_RESULTS.txt before deployment. Existing earlier roadmap coverage in FEATURES-V21-V60.md and FEATURES-V61-V100.md. Read DEPLOY.md for the existing Render service. This archive does not deploy the live service. Review the V400 draft pull request and test on a staging checkout before merging.
 
 The QR encoder in server/qr is vendored from qrcode-terminal with notices. Existing original music retained. No paid random rewards or real-money purchases.

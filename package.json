@@ -1,7 +1,7 @@
 {
   "name": "color-clash",
   "private": true,
-  "version": "300.0.0",
+  "version": "400.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

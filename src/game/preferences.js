@@ -39,7 +39,7 @@ export function usePreferences() {
 export function useGameAudio(prefs,mode,dark) {
   const live=useRef(prefs);
   useEffect(()=>{live.current=prefs},[prefs]);
-  const track=mode==="Dimension Flip"?(dark?2:1):["Chaos","Survival","Battle Royale","Hardcore","Speed Clash"].includes(mode)?2:0;
+  const track=mode==="Dimension Flip"?(dark?2:1):["Chaos","Survival","Battle Royale","Hardcore","Speed Clash"].includes(mode)?2:["Blitz Rush","Energy Battle","Reverse Reality"].includes(mode)?4:["Color Lock","Twin Trouble","Card Fusion","Team Clash"].includes(mode)?3:["Mystery Storm","King of Colors"].includes(mode)?5:0;
   const player=useRef(null);
   const [talking,setTalking]=useState(false)
   useEffect(()=>{

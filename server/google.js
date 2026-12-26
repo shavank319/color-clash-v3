@@ -1,7 +1,7 @@
 import {randomBytes,createHash} from "node:crypto"
 const random=n=>randomBytes(n).toString("hex")
 const digest=x=>createHash("sha256").update(x).digest("hex")
-export function googleAuth(db,env=process.env,request=fetch){
+export function googleAuth(db,env=process.env,request=fetch,identifyKey=()=>null){
  db.exec("CREATE TABLE IF NOT EXISTS google_accounts(subject TEXT PRIMARY KEY,handle TEXT UNIQUE); CREATE TABLE IF NOT EXISTS login_keys(digest TEXT PRIMARY KEY,handle TEXT NOT NULL)")
  const enabled=!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET&&env.PUBLIC_ORIGIN?.startsWith("https://"))
  const origin=enabled?new URL(env.PUBLIC_ORIGIN).origin:""
@@ -18,13 +18,19 @@ export function googleAuth(db,env=process.env,request=fetch){
   if(!u.pathname.startsWith("/auth/google/")&&u.pathname!=="/auth/session")return false
   if(!enabled){json(res,503,{error:"Google sign-in is not configured."});return true}
   prune(pending);prune(sessions)
-  if(u.pathname==="/auth/google/start"&&req.method==="GET"){
+  if((u.pathname==="/auth/google/start"&&req.method==="GET")||(u.pathname==="/auth/google/link"&&req.method==="POST")){
+   let linkHandle=null
+   if(u.pathname==="/auth/google/link"){
+    if(req.headers.origin!==origin){json(res,403,{error:"Origin mismatch."});return true}
+    try{let raw="";for await(const part of req){raw+=part;if(raw.length>2048)throw Error("Too large")}linkHandle=identifyKey(JSON.parse(raw).key)}catch{}
+    if(!linkHandle){json(res,403,{error:"Valid existing account required."});return true}
+   }
    if(pending.size>=500){json(res,429,{error:"Try again later."});return true}
    const state=random(32),verifier=random(32),challenge=createHash("sha256").update(verifier).digest("base64url")
-   pending.set(state,{verifier,expires:Date.now()+600000})
+   pending.set(state,{verifier,linkHandle,expires:Date.now()+600000})
    const url=new URL("https://accounts.google.com/o/oauth2/v2/auth")
    for(const [k,v] of Object.entries({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:redirect,response_type:"code",scope:"openid",state,code_challenge:challenge,code_challenge_method:"S256"}))url.searchParams.set(k,v)
-   go(res,url.href,[cookie("cc_oauth",state,600)]);return true
+   if(linkHandle){res.setHeader("Set-Cookie",cookie("cc_oauth",state,600));json(res,200,{url:url.href})}else go(res,url.href,[cookie("cc_oauth",state,600)]);return true
   }
   if(u.pathname==="/auth/google/callback"&&req.method==="GET"){
    const state=u.searchParams.get("state"),record=pending.get(state)
@@ -40,6 +46,13 @@ export function googleAuth(db,env=process.env,request=fetch){
     const {sub}=await who.json()
     if(typeof sub!=="string"||!sub||sub.length>255)throw Error()
     let handle=db.prepare("SELECT handle FROM google_accounts WHERE subject=?").get(sub)?.handle
+    if(record.linkHandle){
+     if(handle&&handle!==record.linkHandle)throw Error("Google identity already belongs to another account")
+     const existing=db.prepare("SELECT subject FROM google_accounts WHERE handle=?").get(record.linkHandle)
+     if(existing&&existing.subject!==sub)throw Error("Existing Google identity already linked")
+     if(!handle)db.prepare("INSERT INTO google_accounts VALUES(?,?)").run(sub,record.linkHandle)
+     handle=record.linkHandle
+    }
     if(!handle){
      db.exec("BEGIN IMMEDIATE")
      try{

@@ -42,7 +42,7 @@ test("ranked queue, reaction limits, seat recovery, forfeit and spectator privac
  assert.equal((await ask(c,"resumeSeat",secret)).ok,false);
  assert.ok((await ask(d,"react","🔥")).ok);
  assert.equal((await ask(d,"react","🔥")).ok,false);
- await ask(d,"leaveRoom");assert.equal((await ask(b,"ladder")).mine,1016);
+ await ask(d,"leaveRoom");assert.equal((await ask(b,"ladder")).mine,1020);
  await ask(b,"leaveRoom");
  const {code}=await ask(b,"createRoom",{name:"B"});
  await ask(d,"joinRoom",{name:"D",code});

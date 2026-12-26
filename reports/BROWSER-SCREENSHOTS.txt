@@ -1,0 +1,1 @@
+No V300 browser screenshots: Chromium binary absent at /usr/lib/chromium/chromium. SSR smoke test passed. To reproduce on Windows, install Playwright and its Chromium browser, start the V300 server on port 4031, then use scripts/browser-check.py (or take screenshots manually). Do not treat the V200 baseline screenshots as V300.

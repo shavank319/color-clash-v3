@@ -1,8 +1,10 @@
+import Collection from "./Collection";
+import {labels} from "../game/locale";
 import FlipTable from "./FlipTable";
 import {info} from "../game/modes";
 import {readProfile as profile} from "../game/profile";
 import {DeviceSettings,useCardDrag} from "./Mobile";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Button from "./Button";
 import Card from "./Card";
@@ -53,6 +55,7 @@ export function Rules({ onClose }) {
 }
 export function Settings({ prefs, setPrefs, onClose, sound }) {
   const xp=profile(localStorage.getItem("guestName")||"").xp;
+  const l=labels[prefs.language]||labels.en;
   return <Modal title="Game settings" onClose={onClose}>
     <label className="setting-row"><span><b>Sound effects</b><small>Original card, timer and match sounds</small></span><input type="checkbox" checked={prefs.sound} onChange={e=>setPrefs(p=>({...p,sound:e.target.checked}))}/></label>
     <label className="setting-row volume-row"><span><b>Effects volume</b><small>{Math.round(prefs.sfxVolume*100)}%</small></span><input type="range" min="0" max="1" step=".05" value={prefs.sfxVolume} onChange={e=>setPrefs(p=>({...p,sfxVolume:Number(e.target.value)}))} disabled={!prefs.sound}/></label>
@@ -64,10 +67,10 @@ export function Settings({ prefs, setPrefs, onClose, sound }) {
     {xp>=400&&<label className="setting-row">Gold card backs<input type="checkbox" checked={!!prefs.gold} onChange={e=>setPrefs(p=>({...p,gold:e.target.checked}))}/></label>}
     <label className="setting-row"><span><b>Graphics quality</b><small>Low reduces effects for slower devices</small></span><select value={prefs.quality||"high"} onChange={e=>setPrefs(p=>({...p,quality:e.target.value}))}>{["low","medium","high","ultra"].map(q=><option key={q} value={q}>{q}</option>)}</select></label>
     <label className="setting-row"><span><b>Voice announcements</b><small>Speak key match events using device speech</small></span><input type="checkbox" checked={!!prefs.announcements} onChange={e=>setPrefs(p=>({...p,announcements:e.target.checked}))}/></label>
-    <label className="setting-row"><span><b>Card skin</b><small>Preview changes at the table</small></span><select value={prefs.skin||"classic"} onChange={e=>setPrefs(p=>({...p,skin:e.target.value}))}><option value="classic">Classic</option><option value="prism">Prism</option><option value="ink">Ink</option><option value="foil">Copper foil</option></select></label>
+    <label className="setting-row"><span><b>Card skin</b><small>Preview changes at the table</small></span><select value={prefs.skin||"classic"} onChange={e=>setPrefs(p=>({...p,skin:e.target.value}))}><option value="classic">Classic</option><option value="prism">Prism</option><option value="ink">Ink</option><option value="foil">Copper foil</option><option value="holo">Holographic</option></select></label>
     <label className="setting-row"><span><b>Avatar</b><small>Shared when joining a room</small></span><select value={localStorage.getItem("ccAvatar")||""} onChange={e=>{localStorage.setItem("ccAvatar",e.target.value);setPrefs(p=>({...p,avatar:e.target.value}))}}><option value="">Initial</option>{Array.from("🐯🦊🐼👾🦉🦁🐳🐸🦄🐙🦋🦖").map(a=><option key={a}>{a}</option>)}</select></label>
-    <DeviceSettings prefs={prefs} setPrefs={setPrefs}/>
-    <Button className="btn-wide" onClick={onClose}>Done</Button>
+    <label className="setting-row"><span><b>Color symbols</b><small>Distinguish card colors by shape</small></span><input type="checkbox" checked={!!prefs.colorblind} onChange={e=>setPrefs(p=>({...p,colorblind:e.target.checked}))}/></label><label className="setting-row"><span><b>Data saver</b><small>Low graphics, no streamed music or sound clips</small></span><input type="checkbox" checked={!!prefs.dataSaver} onChange={e=>setPrefs(p=>({...p,dataSaver:e.target.checked}))}/></label><label className="setting-row">{l.language}<select value={prefs.language||"en"} onChange={e=>setPrefs(p=>({...p,language:e.target.value}))}><option value="en">English</option><option value="hi">हिन्दी</option></select></label><details><summary>{l.tutorial}</summary><ol><li>{l.intro}</li><li>{l.flip}</li><li>{l.timer}</li></ol></details><DeviceSettings prefs={prefs} setPrefs={setPrefs}/><Collection prefs={prefs} setPrefs={setPrefs} xp={xp}/>
+    <Button className="btn-wide" onClick={onClose}>{l.done}</Button>
   </Modal>;
 }
 export function OverlayDialogs({ modal, close, prefs, setPrefs, sound }) {
@@ -105,8 +108,13 @@ function WildPicker({ onChoose, onCancel }) {
 function Hand({ commsRef, rules, hand, top, currentColor, canInteract, onCard, selected, onChoose, onCancel, onDraw, canCall, canCatch, onCall, onCatch, heading, waiting }) {
   const dragHandlers=useCardDrag(onCard,canInteract,top,hand);
   const [sort, setSort] = useState("dealt");
-  const sorted = sort === "color" ? [...hand].sort((a,b)=>[...colors,"black"].indexOf(a.color)-[...colors,"black"].indexOf(b.color) || String(a.value).localeCompare(String(b.value),undefined,{numeric:true})) : hand;
-  const legalCount = canInteract ? hand.filter(c=>canPlay(c,hand,top,currentColor,rules)).length : 0;
+  const sorted = useMemo(()=>{
+    if(sort!=="color")return hand;
+    const palette=[...colors,"black"],compare=new Intl.Collator(undefined,{numeric:true});
+    return [...hand].sort((a,b)=>palette.indexOf(a.color)-palette.indexOf(b.color)||compare.compare(String(a.value),String(b.value)));
+  },[hand,sort]);
+  const playable=useMemo(()=>new Set(canInteract?hand.filter(c=>canPlay(c,hand,top,currentColor,rules)).map(c=>c.id):[]),[canInteract,hand,top,currentColor,rules]);
+  const legalCount = playable.size;
   return <section className="hand-panel">
     {commsRef && <div className="match-talk" ref={commsRef} role="group" aria-label="In-game communication"/>}
     <div className="hand-heading"><div><h3>{heading}</h3><p>{waiting ? waiting : canInteract ? `${hand.length} cards · ${legalCount} playable` : `${hand.length} cards · Waiting`}</p></div>
@@ -114,10 +122,10 @@ function Hand({ commsRef, rules, hand, top, currentColor, canInteract, onCard, s
     </div>
 
     {hand.length > 0 ? <div className="hand-cards" aria-label="Cards in hand">{sorted.map((card,index)=>{
-      const legal=canInteract && canPlay(card,hand,top,currentColor,rules);
+      const legal=playable.has(card.id);
       return <button type="button" className={`card-control ${legal?"playable":"unplayable"} ${selected===card.id?"selected":""}`} key={card.id} style={{"--deal-delay":`${Math.min(index,8)*20}ms`}} {...dragHandlers(card,legal)} aria-label={describeCard(card)+(card.back?", reverse face "+describeCard(card.back):"")} aria-disabled={!legal}><Card color={card.color} value={card.value}/>{card.back&&<span className={"inner-back mini-"+card.back.color} title={describeCard(card.back)}>{rules.dark?"☀":"☾"} {card.back.value}</span>}{legal && <span className="legal-glow"/>}</button>;
     })}</div> : <div className="waiting-panel"><span className="thinking-dots"><i/><i/><i/></span>{waiting || "Waiting for next turn"}</div>}
-    <div className="game-actions"><Button onClick={onDraw} disabled={!canInteract}>{rules.debt?"Take "+rules.debt+" cards":"＋ Draw a card"}</Button>
+    <div className="game-actions"><Button onClick={onDraw} disabled={!canInteract}>{rules.debt?"Take "+rules.debt+" cards":(rules.customRules||rules.rules)?.drawCount>1?"＋ Draw "+(rules.customRules||rules.rules).drawCount+" cards":"＋ Draw a card"}</Button>
       <Button variant="danger" onClick={onCall} disabled={!canCall}>UNO!</Button>
       {canCatch && <Button variant="secondary" onClick={onCatch}>Catch UNO</Button>}
     </div>
@@ -129,7 +137,7 @@ function Victory({ replayLabel,winner, names, counts, isYou, onReplay, onExit, w
   return <section className="victory-panel" role="status">
     <div className="confetti" aria-hidden="true">{Array.from({length:24},(_,i)=><i key={i} style={{"--i":i,"--x":`${(i*37)%100}%`,"--confetti-color": ["#ff695e","#f8d552","#73e8b0","#7bafff"][i%4]}}/>)}</div>
     <div className="winner-icon">♛</div>
-    <p className="eyebrow">MATCH COMPLETE</p><h2>{isYou ? "You win!" : `${winner} wins!`}</h2><p>{winner} cleared the hand.</p>
+    <p className="eyebrow">MATCH COMPLETE</p><h2>{isYou ? "You win!" : `${winner} wins!`}</h2><p>{winner} won the match.</p>
     <div className="result-counts">{names.map((n,i)=><div key={i}><span>{n}</span><strong>{counts[i]}</strong><small>left</small></div>)}</div>
     <div className="game-actions">{onReplay ? <Button onClick={onReplay}>{replayLabel||"Play again"}</Button> : <p>{waitingReplay}</p>}<Button variant="secondary" onClick={onExit}>Exit match</Button></div>
   </section>;
@@ -159,7 +167,7 @@ export function TurnClock({ duration=TURN_DURATION_MS, deadline, clockOffset = 0
   </div>;
 }
 
-const actionLabels={wave:"ALL RIVALS +4",surge:"SURGE",flip:"FLIP",eclipse:"PLAY AGAIN",shadow:"SHADOW",swap:"SWAP",blast:"BLAST",nova:"NOVA",skip:"SKIP",reverse:"REVERSE",draw2:"+2",wild4:"+4",wild:"WILD COLOR",uno:"UNO!",catch:"UNO CAUGHT",timeout:"TIME UP",start:"GAME ON"};
+const actionLabels={wave:"ALL RIVALS WAVE",surge:"SURGE",flip:"FLIP",eclipse:"PLAY AGAIN",shadow:"SHADOW",swap:"SWAP",blast:"BLAST",nova:"NOVA",skip:"SKIP",reverse:"REVERSE",draw2:"+2",wild4:"+4",wild:"WILD COLOR",uno:"UNO!",catch:"UNO CAUGHT",timeout:"TIME UP",start:"GAME ON"};
 const actionIcons={wave:"⚡",surge:"+3",flip:"↻",eclipse:"☾",shadow:"+3",swap:"⇆",blast:"+5",nova:"+8",skip:"⊘",reverse:"⇄",draw2:"+2",wild4:"+4",wild:"✦",uno:"!",catch:"!",timeout:"⌛",start:"✦"};
 function actionEffect(event,index) {
   if(!event)return null;
@@ -238,10 +246,10 @@ export function GameBoard({ commsRef, rules={}, duration, replayLabel, event, mo
     <main className="board-main">
       {rules.limit>0&&<div className="battle-line">
         <b>{rules.mode==="Chaos"?"⚡ Stack "+(rules.debt||0):"♜ "+(counts.length-rules.out.length)+" / "+counts.length+" alive"}</b>
-        <span>{rules.mode==="Chaos"?"Chain attacks or take the stack":"Empty hand → +4 to all rivals"}</span>
+        <span>{rules.mode==="Chaos"?"Chain attacks or take the stack":"Empty hand → wave to rivals"}</span>
       </div>}
       <div className="rulebar" role="status">{rules.mode||"Classic"} {rules.mode==="Dimension Flip"&&(rules.dark?" · ☾ Shadow":" · ☀ Light")} {rules.limit>0&&" · Out at "+rules.limit}
-      {rules.debt>0&&<strong>{rules.mode==="Chaos"&&!rules.usedCounter?.includes(current)?"Reverse, stack or draw ":"Stack or draw "}{rules.debt}</strong>}{rules.out?.includes(seat)&&" · Eliminated · Watching"}</div>
+      {rules.mode==="Energy Battle"&&<strong> · Energy {(rules.energy||[]).map((n,i)=>names[i]+": "+n).join(" · ")}</strong>}{rules.mode==="King of Colors"&&<strong> · Crown {["red","yellow","green","blue"][Math.floor((rules.turnNumber||0)/3)%4]} · {(rules.crowns||[]).join(" / ")}</strong>}{rules.mode==="Blitz Rush"&&<strong> · Rush {(rules.plays||0)%3}/3</strong>}{rules.debt>0&&<strong>{rules.mode==="Chaos"&&!rules.usedCounter?.includes(current)?"Reverse, stack or draw ":"Stack or draw "}{rules.debt}</strong>}{rules.out?.includes(seat)&&" · Eliminated · Watching"}</div>
       <div className={`turn-banner ${canInteract && !over ? "your-turn" : ""}`}>
         <div><span className="turn-indicator"/><h2>{status}</h2></div>
         {!over && <TurnClock duration={duration} deadline={deadline} clockOffset={clockOffset}/>}

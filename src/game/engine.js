@@ -1,3 +1,4 @@
+import {normalizeRules} from "./rules.js";
 import {extraFlipDeck,openingDeck,turnOver,attacks} from "./modes.js";
 import { shuffle } from "./deck.js";
 import { dealGame } from "./deal.js";
@@ -31,10 +32,11 @@ export function describeCard(card) {
 // or the same number or symbol as the top card. Wilds are always allowed,
 // except Wild Draw Four when the hand has a card of the current colour.
 export function canPlay(card, hand, topCard, currentColor, state={}) {
-  if(state.debt)return !!attacks[card.type] || (state.mode==="Chaos" && card.type==="reverse" && !state.usedCounter?.includes(state.currentPlayer));
+  if(state.debt)return card.type==="shield" || !!attacks[card.type] || (state.mode==="Chaos" && card.type==="reverse" && !state.usedCounter?.includes(state.currentPlayer));
   if(state.limit && card.type==="wild4")return true;
   if (card.type === "wild") return true;
   if (card.type === "wild4") return !hand.some((c) => c.color === currentColor);
+  if(state.mode==="Color Lock")return card.color===currentColor;
   return card.color === currentColor || card.value === topCard.value;
 }
 
@@ -89,6 +91,7 @@ export function callUno(state, player) {
 export function catchUno(state, player) {
   const offender = state.unoPending;
   if (state.winner !== null || offender == null || offender === player || !state.hands[player] || state.out?.includes(player)) return state;
+  if(state.rules?.unoPenalty===false)return {...state,unoPending:null,lastEvent:event(state,"catch",{actor:player,target:offender,amount:0}),lastAction:"One-card reminder."};
   const before = state.hands[offender].length;
   const next = giveCards(state, offender, 2);
   const drawn = next.hands[offender].length - before;
@@ -106,10 +109,12 @@ function applyEffect(state, card) {
     const counter={...state,direction:-state.direction,usedCounter:[...(state.usedCounter||[]),state.currentPlayer]}
     return {state:endTurn(counter),note:"Counter! The stack reverses."}
   }
-  if(state.limit && attacks[card.type]){
+  if((state.limit||state.rules?.stack) && attacks[card.type]){
     const debt=state.debt+attacks[card.type];
     return {state:endTurn({...state,debt}),note:"Stack an attack or draw "+debt+"."};
   }
+  if(card.type==="shield")return {state:endTurn({...state,debt:0}),note:"Shield clears the pending attack."};
+  if(card.type==="pulse")return {state:endTurn(state,state.numPlayers),note:"Pulse grants a second turn."};
   if(card.type==="mystery"){
     const effect=(card.id+state.turnNumber)%3
     if(effect===0)return {state:endTurn(state,2),note:"Mystery skips the next player."}
@@ -180,7 +185,7 @@ export function playCard(state, cardId, chosenColor = null) {
 
   const newHand = hand.filter((c) => c.id !== cardId);
   const hands = state.hands.map((h, i) => (i === player ? newHand : h));
-  const played = {
+  let played = {
     ...state,
     hands,
     turnNumber: (state.turnNumber ?? 0) + 1,
@@ -190,6 +195,26 @@ export function playCard(state, cardId, chosenColor = null) {
     unoCalledBy: null,
   };
 
+  // Variant-specific public state derives only from validated moves.
+  const turn=played.turnNumber, number=card.type==="number"?Number(card.value):null;
+  let extra=false, variantNote="";
+  if(state.mode==="Blitz Rush"){
+    played.plays=(state.plays||0)+1;extra=played.plays%3===0;variantNote=extra?"Rush bonus turn!":"";
+  }
+  if(state.mode==="Twin Trouble"&&number!==null&&top.type==="number"&&top.value===card.value){extra=true;variantNote="Twin bonus turn!"}
+  if(state.mode==="Energy Battle"&&number!==null){
+    played.energy=[...(state.energy||Array(state.numPlayers).fill(0))];played.energy[player]+=number;
+    if(played.energy[player]>=15){played.energy[player]-=15;extra=true;variantNote="Energy bonus turn!"}
+  }
+  if(state.mode==="King of Colors"){
+    played.crowns=[...(state.crowns||Array(state.numPlayers).fill(0))];
+    const king=COLORS[Math.floor((state.turnNumber||0)/3)%4];
+    if(card.color===king)played.crowns[player]++;
+    if(played.crowns[player]>=5)return {...played,winner:player,lastEvent:event(state,"play",{actor:player,card}),lastAction:playerName(player)+" earned five crowns and wins!"};
+  }
+  if(state.mode==="Reverse Reality"&&number!==null&&number%2===0){played.direction=-played.direction;variantNote="Reality reverses!"}
+  if(state.mode==="Card Fusion"&&number!==null&&top.type==="number"&&top.value===card.value&&top.color!==card.color){played=giveCards(played,seatAfter(played),1);variantNote="Fusion draws one onto the next player."}
+  if(state.mode==="Team Clash"&&number===2){variantNote="Team relay!"}
   const target = ["skip","draw2","wild4"].includes(card.type) || (card.type==="reverse" && state.numPlayers===2) ? seatAfter(state,1) : null;
   const publicPlay = result => event(state, card.type === "number" ? "play" : card.type, {
     actor: player, card, target, color: played.currentColor,
@@ -204,7 +229,7 @@ export function playCard(state, cardId, chosenColor = null) {
     const knocked=[]
     for(let i=0;i<state.numPlayers;i++){
       if(i===player||wave.out.includes(i))continue
-      const hit=4+(i===targetSeat?bonus:0)
+      const hit=(state.mode==="Battle Royale"?Math.min(8,4+(state.waves||0)):4)+(i===targetSeat?bonus:0)
       wave=giveCards(wave,i,Math.min(hit,wave.limit-wave.hands[i].length))
       if(wave.hands[i].length>=wave.limit){
         wave.drawPile=shuffle([...wave.drawPile,...wave.hands[i]])
@@ -213,10 +238,10 @@ export function playCard(state, cardId, chosenColor = null) {
         knocked.push(playerName(i))
       }
     }
-    const result=endTurn(wave)
+    const result=endTurn({...wave,waves:(state.waves||0)+1})
     if(wave.out.length===state.numPlayers-1)result.winner=player
     return {...result,lastEvent:{...publicPlay(result),kind:"wave",target:null,amount:0},
-      lastAction:playerName(player)+" launches a +4 wave and refills to 3."+(knocked.length?" Out: "+knocked.join(", ")+".":"")}
+      lastAction:playerName(player)+" launches a wave and refills to 3."+(knocked.length?" Out: "+knocked.join(", ")+".":"")}
   }
   if (newHand.length === 0) {
     const amount=attacks[card.type] || (card.type==="shadow"?3:0);
@@ -229,7 +254,16 @@ export function playCard(state, cardId, chosenColor = null) {
     };
   }
 
-  const { state: next, note } = applyEffect(played, card);
+  let {state:next,note}=applyEffect(played,card);
+  if(state.mode==="Mystery Storm"&&number===7){
+    const effect=turn%3;
+    if(effect===0){next=endTurn(played,2);note="Storm skips!"}
+    if(effect===1){next=endTurn({...played,direction:-played.direction},state.numPlayers===2?2:1);note="Storm reverses!"}
+    if(effect===2){next=endTurn(giveCards(played,seatAfter(played),2),2);note="Storm draws two!"}
+  }
+  if(state.mode==="Team Clash"&&number===2)next=endTurn(played,2);
+  if(extra)next={...next,currentPlayer:player};
+  note=[note,variantNote].filter(Boolean).join(" ");
   return {
     ...next,
     lastEvent: publicPlay(next),
@@ -244,7 +278,7 @@ export function drawForCurrentPlayer(state) {
   if (state.winner !== null) return state;
 
   const player = state.currentPlayer;
-  const drawn = giveCards(state, player, state.limit?Math.min(state.debt||1,state.limit-state.hands[player].length):1);
+  const drawn = giveCards(state, player, state.limit?Math.min(state.debt||1,state.limit-state.hands[player].length):state.debt||state.rules?.drawCount||1);
   if(state.limit){
     const count=drawn.hands[player].length;
     const lost=count>=state.limit;
@@ -260,14 +294,15 @@ export function drawForCurrentPlayer(state) {
       lastAction:playerName(player)+" drew "+amount+(lost?" and was knocked out!":".")};
   }
   return {
-    ...endTurn(drawn, 1),
+    ...endTurn(drawn, 1),debt:0,
+    ...(state.mode==="Color Lock"?{currentColor:COLORS[(COLORS.indexOf(state.currentColor)+1)%COLORS.length]}:{}),
     lastEvent: event(state, "draw", {actor:player,target:player,amount:drawn.hands[player].length-state.hands[player].length}),
     turnNumber: (state.turnNumber ?? 0) + 1,
     unoPending: null,
     unoCalledBy: null,
     lastAction: drawn.hands[player].length === state.hands[player].length
       ? `${playerName(player)} cannot draw; the pile is empty. Turn passed.`
-      : `${playerName(player)} drew a card.`,
+      : `${playerName(player)} drew ${drawn.hands[player].length-state.hands[player].length} card(s).`,
   };
 }
 
@@ -279,7 +314,7 @@ export function expireTurn(state) {
 }
 
 // Starts a new game: deals the hands, then applies the first card's effect.
-export function createGame(numPlayers, size=7, mode="Classic") {
+export function createGame(numPlayers, size=7, mode="Classic",custom={}) {
   if(![5,7,9].includes(size))throw new RangeError("Choose 5, 7 or 9 cards");
   if (!Number.isInteger(numPlayers) || numPlayers < 2 || numPlayers > 10) {
     throw new RangeError("Color Clash supports 2–10 players.");
@@ -295,7 +330,7 @@ export function createGame(numPlayers, size=7, mode="Classic") {
   const start = discardPile[discardPile.length - 1];
 
   const base = {
-    mode,dark:false,out:[],debt:0,limit:mode==="Survival"?12:mode==="Battle Royale"?15:mode==="Chaos"?18:0,
+    mode,energy:Array(numPlayers).fill(0),crowns:Array(numPlayers).fill(0),plays:0,waves:0,rules:normalizeRules(custom,mode),dark:false,out:[],debt:0,limit:mode==="Survival"?12:mode==="Battle Royale"?15:mode==="Chaos"?18:0,
     numPlayers,
     hands,
     drawPile,

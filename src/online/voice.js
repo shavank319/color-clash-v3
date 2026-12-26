@@ -2,6 +2,7 @@
 export function createCall(socket,code,update){
   const peers=new Map(),ignored=new Set()
   let volume=1
+  const levels=new Map()
   let stream,session,servers,request=0,pending=false,people=[],warning=""
   function report(){
     update({people,joined:!!session,pending,warning,muted:!!stream&&!stream.getAudioTracks()[0]?.enabled,
@@ -45,7 +46,7 @@ export function createCall(socket,code,update){
     if(peers.has(id))return peers.get(id)
     const pc=new RTCPeerConnection({iceServers:servers})
     const audio=new Audio()
-    audio.volume=volume;audio.autoplay=true;audio.muted=ignored.has(id)
+    audio.volume=volume*(levels.get(id)??1);audio.autoplay=true;audio.muted=ignored.has(id)
     const p={pc,audio,token,queue:[],chain:Promise.resolve()}
     peers.set(id,p)
     p.check=setTimeout(()=>{
@@ -142,7 +143,13 @@ export function createCall(socket,code,update){
     join,leave,
     volume(value){
       volume=Math.max(0,Math.min(1,value))
-      for(const p of peers.values())p.audio.volume=volume
+      for(const [id,p] of peers)p.audio.volume=volume*(levels.get(id)??1)
+    },
+    peerVolume(id,value){levels.set(id,Math.max(0,Math.min(1,value)));if(peers.has(id))peers.get(id).audio.volume=volume*levels.get(id)},
+    setMuted(value){
+      const track=stream?.getAudioTracks()[0]
+      if(!track||track.enabled===!value)return
+      track.enabled=!value;send("voiceMute",{muted:value});report()
     },
     mute(){
       const track=stream?.getAudioTracks()[0]

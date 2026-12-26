@@ -40,6 +40,7 @@ export function installComms(io,socket,currentRoom){
     })
   }
   listen("roomChat",(room,p,data,reply)=>{
+    if(p.chatMuted)return reply({ok:false,error:"Room host paused your chat."});
     const text=typeof data.text==="string"?data.text.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu," ").trim():""
     if(!text||text.length>300)return reply({ok:false,error:"Enter 1–300 characters."})
     if(Date.now()-(p.lastChat||0)<750)return reply({ok:false,error:"Wait a moment before sending again."})
@@ -53,8 +54,8 @@ export function installComms(io,socket,currentRoom){
     const others=callers(room)
     p.voice=randomUUID()
     p.muted=false
-    reply({ok:true,session:p.voice,others,iceServers:iceServers(p.voice)})
     roster(io,room)
+    reply({ok:true,session:p.voice,others,iceServers:iceServers(p.voice)})
   })
   listen("voiceLeave",(room,p,data,reply)=>{
     exitVoice(io,room,socket.id)

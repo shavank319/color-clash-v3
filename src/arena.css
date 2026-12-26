@@ -143,3 +143,19 @@ body{background:radial-gradient(ellipse at 64% -8%,#304d79 0,transparent 48%),ra
 :root[data-quality=low] *, :root[data-quality=low] *::before,:root[data-quality=low] *::after{animation:none!important;transition:none!important;backdrop-filter:none!important}
 :root[data-quality=low] .cc-card,:root[data-quality=low] .table,:root[data-quality=low] .panel{box-shadow:none!important}
 @media(max-width:640px){.hub-grid{grid-template-columns:1fr}.variants{grid-template-columns:repeat(2,minmax(0,1fr))}.variants button{grid-template-columns:24px 1fr;min-height:80px}.variants button span{font-size:1.25rem}.variants strong{font-size:.89rem}.variants small{font-size:.72rem}.hub-stats div{padding:9px}.hub-panel{padding:11px}}
+
+/* V100 — animated original prism skin, responsive and reduced motion aware */
+:root[data-skin="holo"] .cc-card:not(.cc-back){position:relative;overflow:hidden;border:2px solid #e5bcff;box-shadow:0 0 16px #987fff55}
+:root[data-skin="holo"] .cc-card:not(.cc-back)::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 20%,#fff6 44%,#a9cbff44 49%,transparent 62%);transform:translateX(-120%)}
+:root[data-motion=on][data-skin="holo"] .cc-card:not(.cc-back)::after{animation:cc-shimmer 3.5s ease-in-out infinite}
+@keyframes cc-shimmer{0%,55%{transform:translateX(-120%)}90%,100%{transform:translateX(120%)}}
+:root[data-motion=on] .room-player{animation:cc-rise .24s ease-out}
+@keyframes cc-rise{from{opacity:.6;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+:root[data-motion=on] .victory-panel{animation:cc-victory .65s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes cc-victory{0%{opacity:0;transform:scale(.92) translateY(10px)}100%{opacity:1;transform:scale(1) translateY(0)}}
+@media(prefers-reduced-motion:reduce){:root[data-motion=on] .cc-card::after,:root[data-motion=on] .room-player,:root[data-motion=on] .victory-panel{animation:none!important}}
+.hub-panel .score-row{flex-wrap:wrap}.hub-panel .replay{min-width:0}.hub-panel .replay input{width:100%}
+.tutorial-top{display:flex;justify-content:center}.tutorial-cards{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}.tutorial-cards button{padding:4px;background:transparent;border:1px solid var(--line);border-radius:12px}.tutorial-cards button:focus-visible{outline:3px solid var(--accent)}.tutorial-cards button:disabled{opacity:.75}.tutorial-cards .cc-card,.tutorial-top .cc-card{width:70px;height:100px}
+.shop-swatch.nebula,:root[data-clubskin=Nebula] .cc-back{background:linear-gradient(145deg,#25113f,#873bb0,#144f92)}
+.shop-swatch.glacier,:root[data-clubskin=Glacier] .cc-back{background:linear-gradient(145deg,#183a64,#387a9b,#124953)}
+.shop-swatch.emberwave,:root[data-clubskin=Emberwave] .cc-back{background:linear-gradient(145deg,#792446,#b65632,#522d68)}

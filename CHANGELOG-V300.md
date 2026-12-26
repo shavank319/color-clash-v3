@@ -1,0 +1,9 @@
+# V300 development changes
+Base: Color-Clash-V200-Fast.zip (V200.1), matching version on GitHub upgrade/color-clash-v200-release. No production change.
+- Nine new modes: Blitz Rush (8 seconds and third-play bonus); Color Lock (color only, rotation on draw); Twin Trouble (number match extra turn); Mystery Storm (sevens rotate effects); Team Clash (twos relay to teammate); Energy Battle (earn energy, spend 15 for extra turn); King of Colors (five crowns or go out); Reverse Reality (even numbers reverse); Card Fusion (different-color number match draws one). Battle Royale is upgraded in place with waves from +4 up to +8. All ten base modes retained.
+- Rule definitions, mode UI, local AI, online engine, public counters, team handling and non-team scheduled bracket compatibility.
+- AI: easy, medium, hard, expert, master; aggressive, defensive, strategic, random, collector, sprinter, trickster, patient, and retained adaptive. Hard no longer evaluates unseen opponent faces.
+- CSS responsive polish, collection previews, touch targets, reduced motion, themed backs/table/background/profile effects. Existing soundtrack, sound effects, animations and preference controls kept.
+- 240 generated catalog variants (all requested category counts), local XP unlocks, account purchases gated by authoritative XP/coins, per-category equipped ownership, privacy export/delete integration, 30 selectable emotes, local profile titles and badges.
+- Nine rating tiers; existing seasonal rankings, tournaments, friends, chat, voice, daily/weekly/monthly rewards and recovery retained.
+- New tests: mode rules, AI simulated play, all new modes joining over real independent sockets, stale actions and private hands, cosmetic purchase and reconnection. Fixed Color Lock stalemate observed by regression test. Test database is isolated in memory.

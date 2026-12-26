@@ -1,0 +1,49 @@
+COLOR CLASH V200 — LOCAL RELEASE-CANDIDATE VERIFICATION
+Date: 25 December 2026. Node.js 24.24.0 / npm 11.21.3.
+The live Render service was not modified, and production player data was not accessed.
+
+PASS — npm run build (Vite 8.4.2, 80 transformed modules)
+PASS — ACCOUNT_DB=:memory: node --test --test-concurrency=1 (63 passed, 0 failed)
+  Includes previous gameplay, AI, all mode/Flip visibility, unlimited Flip hands,
+  15-second timeout, reconnect, spectator privacy, server trust, ranked, OAuth mock,
+  shop and reward idempotence, chat, voice signaling, and four new V200 tests.
+  New tests cover valid/corrupt local saves, encrypted snapshots and wrong
+  passwords, five-round 32-player bracket progression, password room listing,
+  host authorization and text mute, two-client real process restart, preserved
+  private hands, frozen turn during recovery, restarted clock, export and deletion.
+  Existing ranked test updated from fixed +16 to +20 for equal-rated placement.
+PASS — npm run test:ui (server-render smoke: aliases, lobby, guest entry,
+  ten-seat board, timer, announcements, audio settings, reduced motion, victory).
+PASS — Python Playwright Chromium, independent desktop (1280px) and mobile
+  (390px, touch emulation) browser contexts on localhost vs 127.0.0.1:
+  private cup join/start, in-match chat, no horizontal overflow;
+  campaign entry, local match resume after reload, four-step mobile tutorial.
+PASS — LOAD_ROOMS=40 npm run test:load: 80 local clients / 40 simultaneous rooms,
+  160 acknowledged requests; median 116.2 ms, p95 531.7 ms.
+  Local synthetic load only; not an internet or production capacity benchmark.
+PASS — Database backup and isolated restore (integrity_check=ok, 1 dummy account).
+PASS — node standalone.mjs generated four offline HTML pages.
+PASS — fresh npm ci --include=dev (48 packages installed).
+PASS — npm audit and npm audit --omit=dev reported 0 known vulnerabilities at test time.
+LINT — completed with warnings (existing React/QR rules plus state effects);
+  no lint errors reported.
+
+NOT VERIFIED: real devices on separate networks; actual microphone audio and TURN,
+real Google OAuth, signed Android/iOS/Windows applications, managed database,
+multi-region/multi-instance failover, production stress/security/accessibility audit,
+full Hindi localization, external email provider, closed beta, live deployment.
+The dependency audit is not a security certification. FEATURES.md lists the
+remaining development scope. Use isolated staging before public rollout.
+
+V200.1 SPEED PATCH — verification
+PASS — repeated deterministic tests for asynchronous password verification and room membership races, compatibility with previous password hashes, WebSocket-first HTTP polling fallback.
+PASS — production build (80 modules), render UI smoke, generated four offline HTML pages.
+PASS — local mixed-room before/after benchmark, 72 draw-to-state samples per run:
+ median 298.7 -> 7.1 ms, p95 399.3 -> 16.1 ms.
+PASS — 80 local clients / 40 simultaneous rooms, 160 acknowledgements;
+ median 22.4 ms, p95 99.2 ms.
+A previous randomized Custom draw test was nondeterministic if the opening card set draw debt; its fixture explicitly tests the debt-free custom draw case, preserving the actual rules. A simultaneous-password-operation regression initially exposed a race; membership handlers now check pending verification before acting.
+The V200.1 Chromium UI run could not start because this execution environment lacked the Chromium executable. The previous V200 390px browser check passed; this patch's current UI smoke and socket integration tests passed. No claim of fresh physical or browser viewport testing for V200.1.
+Two randomized historical test assumptions were corrected without changing game rules: a Classic opening attack can override the ordinary custom-draw size; and a ranked-team opening Draw Two can give one seat nine cards instead of seven. Assertions now distinguish these legal initial states.
+
+PASS — final ACCOUNT_DB=:memory: node --test --test-concurrency=1: 65 passed, 0 failed (55.1 seconds). Lint completed with warnings, no errors.

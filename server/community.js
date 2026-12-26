@@ -1,6 +1,14 @@
+import {itemById,collectionPrice} from "../src/game/collection.js"
+import {teamMode} from "../src/game/modes.js"
+import {replayStore} from "./replays.js"
+import {syncStore} from "./sync.js"
 import {randomUUID} from "node:crypto"
 export function communityStore(db){
+ const replay=replayStore(db),sync=syncStore(db)
  db.exec(`
+ CREATE TABLE IF NOT EXISTS direct_messages(id TEXT PRIMARY KEY,sender TEXT,recipient TEXT,body TEXT,created INTEGER);
+ CREATE INDEX IF NOT EXISTS direct_sender ON direct_messages(sender,created);
+ CREATE INDEX IF NOT EXISTS direct_recipient ON direct_messages(recipient,created);
  CREATE TABLE IF NOT EXISTS blocks(owner TEXT,target TEXT,PRIMARY KEY(owner,target));
  CREATE TABLE IF NOT EXISTS clubs(name TEXT PRIMARY KEY,owner TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS members(handle TEXT PRIMARY KEY,club TEXT NOT NULL);
@@ -9,28 +17,37 @@ export function communityStore(db){
  CREATE TABLE IF NOT EXISTS match_log(id TEXT,handle TEXT,mode TEXT,won INTEGER,created INTEGER,PRIMARY KEY(id,handle));
  CREATE INDEX IF NOT EXISTS match_handle_time ON match_log(handle,created);
  CREATE TABLE IF NOT EXISTS rewards(handle TEXT,period TEXT,PRIMARY KEY(handle,period));
+ CREATE TABLE IF NOT EXISTS equipped(handle TEXT PRIMARY KEY,item TEXT);
+ CREATE TABLE IF NOT EXISTS collection_equipped(handle TEXT,kind TEXT,item TEXT,PRIMARY KEY(handle,kind));
  CREATE TABLE IF NOT EXISTS inventory(handle TEXT,item TEXT,PRIMARY KEY(handle,item));
  CREATE TABLE IF NOT EXISTS recovery(handle TEXT PRIMARY KEY,digest TEXT);
+ CREATE TABLE IF NOT EXISTS bug_reports(id TEXT PRIMARY KEY,handle TEXT,body TEXT,created INTEGER);
  `)
  const get=(q,...args)=>db.prepare(q).get(...args)
  const all=(q,...args)=>db.prepare(q).all(...args)
  const run=(q,...args)=>db.prepare(q).run(...args)
  const exists=h=>!!get("SELECT 1 FROM users WHERE handle=?",h)
+ const mutual=(a,b)=>!!get("SELECT 1 FROM links l JOIN links r ON r.sender=l.recipient AND r.recipient=l.sender WHERE l.sender=? AND l.recipient=?",a,b)
  const blocked=(a,b)=>!!get("SELECT 1 FROM blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)",a,b,b,a)
- const banned=h=>!!get("SELECT 1 FROM bans WHERE handle=?",h)
+ const banLookup=db.prepare("SELECT 1 FROM bans WHERE handle=?")
+ const banned=h=>!!banLookup.get(h)
  const members=h=>get("SELECT club FROM members WHERE handle=?",h)?.club||null
- const recent=new Map(),messages=[],catalog={"Aurora":100,"Carbon":200,"Solar":300}
+ const recent=new Map(),messages=[],catalog={"Aurora":100,"Carbon":200,"Solar":300,"Nebula":400,"Glacier":500,"Emberwave":600}
  const clean=s=>typeof s==="string"?s.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu," ").trim():""
  const view=h=>{
-  const user=get("SELECT coins FROM users WHERE handle=?",h)
+  const user=get("SELECT coins,xp FROM users WHERE handle=?",h)
   const day=Date.now()-Date.now()%86400000
   const week=day-((new Date(day).getUTCDay()+6)%7)*86400000
   const missions={daily:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,day).n,weekly:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,week).n}
-  return {...user,missions,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
+  const month=Date.UTC(new Date(day).getUTCFullYear(),new Date(day).getUTCMonth(),1)
+  const season={wins:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,month).n,games:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,month).n,tiers:[{wins:15,coins:200},{wins:30,coins:300},{wins:50,coins:500}]}
+  return {...user,collection:Object.fromEntries(all("SELECT kind,item FROM collection_equipped WHERE handle=?",h).map(r=>[r.kind,r.item])),missions,season,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
    badges:all("SELECT period FROM rewards WHERE handle=? ORDER BY period",h).map(r=>r.period.split(":")[0]).filter((v,i,a)=>a.indexOf(v)===i),
-   history:all("SELECT mode,won,created FROM match_log WHERE handle=? ORDER BY created DESC LIMIT 30",h),
+   history:all("SELECT id,mode,won,created FROM match_log WHERE handle=? ORDER BY created DESC LIMIT 30",h),
    clubs:all("SELECT c.name,COUNT(m.handle) members,COALESCE(SUM((SELECT COUNT(*) FROM match_log l WHERE l.handle=m.handle AND l.won=1 AND l.created>=?)),0) wins FROM clubs c LEFT JOIN members m ON m.club=c.name GROUP BY c.name ORDER BY wins DESC,c.name LIMIT 30",week),
-   messages:messages.filter(m=>!blocked(h,m.from)&&(m.channel==="global"||m.channel===members(h))).slice(-40)}
+   direct:all("SELECT id,sender,recipient,body,created FROM direct_messages WHERE (sender=? OR recipient=?) AND created>=? ORDER BY created DESC LIMIT 40",h,h,Date.now()-30*86400000).filter(m=>!blocked(h,m.sender===h?m.recipient:m.sender)).reverse(),
+   stats:all("SELECT mode,COUNT(*) games,SUM(won) wins FROM match_log WHERE handle=? GROUP BY mode",h),
+   messages:messages.filter(m=>!blocked(h,m.from)&&(m.channel==="global"||m.channel==="club:"+members(h))).slice(-40)}
  }
  function record(room){
   const now=Date.now()
@@ -39,17 +56,18 @@ export function communityStore(db){
   db.exec("BEGIN IMMEDIATE")
   try{
   for(const [i,p] of room.players.entries())if(p.handle){
-   const won=Number(room.mode==="Team Battle"?i%2===room.game.winner%2:i===room.game.winner)
+   const won=Number(teamMode(room.mode)?i%2===room.game.winner%2:i===room.game.winner)
    const inserted=run("INSERT OR IGNORE INTO match_log VALUES(?,?,?,?,?)",room.matchId,p.handle,room.mode,won,now).changes
    if(inserted)run("UPDATE users SET games=games+1,wins=wins+?,xp=xp+?,coins=coins+? WHERE handle=?",won,won?60:15,won?30:10,p.handle)
    if(inserted){
-    for(const [period,start,threshold,coins,filter] of [["day",day,3,25,""],["week",week,5,100," AND won=1"],["season",month,15,200," AND won=1"]]){
+    for(const [period,start,threshold,coins,filter] of [["day",day,3,25,""],["week",week,5,100," AND won=1"],["season",month,15,200," AND won=1"],["season30",month,30,300," AND won=1"],["season50",month,50,500," AND won=1"]]){
      const count=get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?"+filter,p.handle,start).n
      if(count>=threshold&&run("INSERT OR IGNORE INTO rewards VALUES(?,?)",p.handle,period+":"+start).changes)run("UPDATE users SET coins=coins+? WHERE handle=?",coins,p.handle)
     }
    }
   }
   db.exec("COMMIT")}catch(e){db.exec("ROLLBACK");throw e}
+  replay.record(room)
  }
  function install(io,socket){
   const h=socket.data.handle
@@ -59,11 +77,29 @@ export function communityStore(db){
    if(!h||banned(h))return fail("Sign in with an active account.")
    const target=clean(req?.target).toLowerCase(),action=req?.action
    try{
+    if(action==="replay"){const result=replay.read(h,req.id);return result?ack({ok:true,replay:result}):fail("Replay expired or unavailable.")}
+    if(action==="syncSave"){sync.save(h,req.prefs);return ack({ok:true})}
+    if(action==="syncLoad")return ack({ok:true,data:sync.load(h)})
+    if(action==="dm"){
+     const body=clean(req.text)
+     if(!exists(target)||!mutual(h,target)||blocked(h,target)||!body||body.length>200)return fail("Only mutual, unblocked friends can receive private messages of 1–200 characters.")
+     if(Date.now()-(recent.get(h)||0)<2500)return fail("Please wait before messaging again.")
+     recent.set(h,Date.now());run("INSERT INTO direct_messages VALUES(?,?,?,?,?)",randomUUID(),h,target,body,Date.now());run("DELETE FROM direct_messages WHERE created<?",Date.now()-30*86400000)
+     run("DELETE FROM direct_messages WHERE sender=? AND id IN (SELECT id FROM direct_messages WHERE sender=? ORDER BY created DESC LIMIT -1 OFFSET 100)",h,h)
+     for(const peer of io.sockets.sockets.values())if([h,target].includes(peer.data.handle))peer.emit("communityMessage",{private:true})
+    }
     if(action==="search")return ack({ok:true,players:all("SELECT handle,wins,xp FROM users WHERE handle LIKE ? ORDER BY handle LIMIT 20",target.replace(/[%_]/g,"")+"%").filter(x=>!blocked(h,x.handle))})
     if(action==="block"||action==="unblock"){
      if(!exists(target)||target===h)return fail("Choose another player.")
      if(action==="block"){run("INSERT OR IGNORE INTO blocks VALUES(?,?)",h,target);run("DELETE FROM links WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)",h,target,target,h)}
      else run("DELETE FROM blocks WHERE owner=? AND target=?",h,target)
+    }
+    if(action==="bug"){
+     const body=clean(req.reason)
+     if(body.length<8||body.length>600)return fail("Describe the issue in 8–600 characters.")
+     if(get("SELECT id FROM bug_reports WHERE handle=? AND created>?",h,Date.now()-300000))return fail("Wait five minutes between bug reports.")
+     run("INSERT INTO bug_reports VALUES(?,?,?,?)",randomUUID(),h,body,Date.now())
+     run("DELETE FROM bug_reports WHERE created<?",Date.now()-90*86400000)
     }
     if(action==="report"){
      const reason=clean(req.reason)
@@ -83,6 +119,20 @@ export function communityStore(db){
      run("DELETE FROM members WHERE handle=?",h)
      if(club&&!get("SELECT handle FROM members WHERE club=?",club))run("DELETE FROM clubs WHERE name=?",club)
     }
+    if(action==="collectionBuy"||action==="collectionEquip"){
+     const item=itemById(req.item);if(!item)return fail("Unknown collection item.")
+     const owned=()=>get("SELECT 1 FROM inventory WHERE handle=? AND item=?",h,item.id)
+     if(action==="collectionBuy"){
+      db.exec("BEGIN IMMEDIATE");try{
+       if(owned())throw Error("Already owned.");
+       const price=collectionPrice(item);
+       if(get("SELECT xp FROM users WHERE handle=?",h).xp<200*(item.level-1))throw Error("Level too low.");
+       if(!run("UPDATE users SET coins=coins-? WHERE handle=? AND coins>=?",price,h,price).changes)throw Error("Insufficient coins.");
+       run("INSERT INTO inventory VALUES(?,?)",h,item.id);db.exec("COMMIT")
+      }catch(e){db.exec("ROLLBACK");return fail(e.message)}
+     }else{if(!owned())return fail("Own the cosmetic first.");run("INSERT OR REPLACE INTO collection_equipped VALUES(?,?,?)",h,item.kind,item.id)}
+    }
+    if(action==="equip"){const item=clean(req.item);if(!get("SELECT 1 FROM inventory WHERE handle=? AND item=?",h,item))return fail("Own the cosmetic first.");run("INSERT OR REPLACE INTO equipped VALUES(?,?)",h,item)}
     if(action==="buy"){
      const item=clean(req.item),price=catalog[item]
      if(typeof price!=="number")return fail("Unknown cosmetic.")
@@ -94,7 +144,7 @@ export function communityStore(db){
      }catch(e){db.exec("ROLLBACK");return fail(e.message)}
     }
     if(action==="chat"){
-     const text=clean(req.text),channel=req.channel==="club"?members(h):"global"
+     const text=clean(req.text),channel=req.channel==="club"?(members(h)?"club:"+members(h):null):"global"
      if(!channel||!text||text.length>200)return fail("Enter a message of 1–200 characters.")
      if(Date.now()-(recent.get(h)||0)<2500)return fail("Please wait before chatting again.")
      recent.set(h,Date.now())
@@ -102,12 +152,12 @@ export function communityStore(db){
      messages.push(msg);if(messages.length>100)messages.shift()
      for(const peer of io.sockets.sockets.values()){
       const other=peer.data.handle
-      if(other&&!banned(other)&&!blocked(h,other)&&(channel==="global"||members(other)===channel))peer.emit("communityMessage",msg)
+      if(other&&!banned(other)&&!blocked(h,other)&&(channel==="global"||"club:"+members(other)===channel))peer.emit("communityMessage",msg)
      }
     }
     if(action==="admin"){
      if(!process.env.ADMIN_HANDLES?.split(",").includes(h))return fail("Administrator access required.")
-     return ack({ok:true,reports:all("SELECT * FROM reports WHERE status='open' ORDER BY created DESC LIMIT 100"),bans:all("SELECT handle FROM bans"),online:io.engine.clientsCount})
+     return ack({ok:true,reports:all("SELECT * FROM reports WHERE status='open' ORDER BY created DESC LIMIT 100"),bans:all("SELECT handle FROM bans"),bugs:all("SELECT * FROM bug_reports ORDER BY created DESC LIMIT 100"),online:io.engine.clientsCount,uptime:Math.round(process.uptime()),memoryMB:Math.round(process.memoryUsage().rss/(1024*1024))})
     }
     if(action==="resolve"||action==="ban"||action==="unban"){
      if(!process.env.ADMIN_HANDLES?.split(",").includes(h))return fail("Administrator access required.")

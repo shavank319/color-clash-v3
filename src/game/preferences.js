@@ -1,3 +1,4 @@
+import {itemById} from "./collection";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSoundEngine } from "./audio.js";
 
@@ -9,19 +10,27 @@ function playClip(pool,clip,volume){
   a.play().catch(()=>{})
 }
 
-const defaults={haptics:false,sound:true,sfxVolume:.65,music:false,musicVolume:.24,motion:true,quality:"high",announcements:false,theme:"midnight"};
+const defaults={colorblind:false,dataSaver:false,language:"en",haptics:false,sound:true,sfxVolume:.65,music:false,musicVolume:.24,motion:true,quality:"high",announcements:false,theme:"midnight"};
 export function usePreferences() {
   const [prefs, setPrefs] = useState(() => {
     try { return {...defaults,...JSON.parse(localStorage.getItem("ccPreferences") || "{}")}; }
     catch { return {...defaults}; }
   });
   useEffect(() => {
-    document.documentElement.dataset.quality=prefs.quality||"high";
+    document.documentElement.dataset.quality=prefs.dataSaver?"low":prefs.quality||"high";
+    document.documentElement.dataset.colorblind=prefs.colorblind?"on":"off";
+    document.documentElement.lang=prefs.language||"en";
+    if(prefs.avatar!==undefined)localStorage.setItem("ccAvatar",prefs.avatar);
     document.documentElement.dataset.clubskin=localStorage.getItem("ccClubSkin")||"";
     document.documentElement.dataset.gold=prefs.gold?"on":"off";
     document.documentElement.dataset.skin=prefs.skin||"classic";
     document.documentElement.dataset.theme = prefs.theme;
-    document.documentElement.dataset.motion = prefs.motion ? "on" : "off";
+    for(const kind of ["back","table","frame","avatar","background","effect","victory","badge","emote","title"]){
+      const item=itemById(prefs.collection?.[kind]);const root=document.documentElement;
+      if(item?.kind===kind){root.dataset["collect"+kind[0].toUpperCase()+kind.slice(1)]=item.id;root.style.setProperty("--"+kind+"-hue",item.hue);root.style.setProperty("--"+kind+"-angle",(25+36*item.pattern)+"deg")}
+      else {delete root.dataset["collect"+kind[0].toUpperCase()+kind.slice(1)];root.style.removeProperty("--"+kind+"-hue");root.style.removeProperty("--"+kind+"-angle")}
+    }
+    document.documentElement.dataset.motion = prefs.motion&&!prefs.dataSaver ? "on" : "off";
     try { localStorage.setItem("ccPreferences", JSON.stringify(prefs)); } catch { /* storage disabled */ }
   }, [prefs]);
   return [prefs, setPrefs];
@@ -39,13 +48,13 @@ export function useGameAudio(prefs,mode,dark) {
     return ()=>window.removeEventListener("cc-voice-active",change)
   },[])
   useEffect(()=>{
-    if(!prefs.music)return;
+    if(!prefs.music||prefs.dataSaver)return;
     const a=new Audio("/mix"+track+".mp3");
     player.current=a;a.loop=true;a.volume=live.current.musicVolume;
     const resume=()=>{if(document.hidden)a.pause();else if(a.paused)a.play().catch(()=>{})};
     resume();document.addEventListener("visibilitychange",resume);window.addEventListener("pointerdown",resume);
     return ()=>{a.pause();player.current=null;document.removeEventListener("visibilitychange",resume);window.removeEventListener("pointerdown",resume)};
-  },[track,prefs.music]);
+  },[track,prefs.music,prefs.dataSaver]);
   useEffect(()=>{if(player.current)player.current.volume=prefs.musicVolume*(talking?.22:1)},[prefs.musicVolume,talking,track,prefs.music]);
   const clips=useRef([]);
   const engine = useRef(null);
@@ -66,7 +75,7 @@ export function useGameAudio(prefs,mode,dark) {
   useEffect(()=>{engine.current?.configure({...prefs,music:false})},[prefs]);
   return useCallback(kind=>{
     const clip=({flip:0,eclipse:0,swap:0,shadow:1,blast:1,nova:1,tick:2})[kind];
-    if(clip===undefined)return engine.current?.play(kind);
+    if(clip===undefined||live.current.dataSaver)return engine.current?.play(kind);
     if(live.current.sound&&!document.hidden)playClip(clips.current,clip,live.current.sfxVolume)
   },[]);
 }
@@ -89,8 +98,8 @@ export function useMatchFeedback({event, winner, won, deadline, clockOffset=0, y
     try{
       const prefs=JSON.parse(localStorage.getItem("ccPreferences")||"{}")
       if(prefs.announcements&&!document.hidden&&window.speechSynthesis){
-        const phrase=winner!=null?(won?"Victory":"Match complete"):event.kind==="flip"?"Table flipped":event.kind==="uno"?"One card remaining":event.kind==="timeout"?"Time expired":null
-        if(phrase){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(phrase);utterance.volume=.6;window.speechSynthesis.speak(utterance)}
+        const phrase=prefs.language==="hi"?(winner!=null?(won?"जीत":"खेल समाप्त"):event.kind==="flip"?"कार्ड पलट गए":event.kind==="uno"?"एक कार्ड बाकी":event.kind==="timeout"?"समय समाप्त":null):winner!=null?(won?"Victory":"Match complete"):event.kind==="flip"?"Table flipped":event.kind==="uno"?"One card remaining":event.kind==="timeout"?"Time expired":null
+        if(phrase){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(phrase);utterance.volume=.6;utterance.lang=prefs.language==="hi"?"hi-IN":"en-US";window.speechSynthesis.speak(utterance)}
       }
     }catch{}
   },[event,winner,won,sound,haptics,seat]);

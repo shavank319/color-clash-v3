@@ -2,8 +2,8 @@ import { canPlay, playCard, drawForCurrentPlayer, callUno, catchUno } from "./en
 
 const COLORS = ["red", "yellow", "green", "blue"];
 
-// The three difficulty levels. Pass one of these to takeAiTurn.
-export const DIFFICULTIES = ["easy", "medium", "hard"];
+// The five difficulty levels. Pass one of these to takeAiTurn.
+export const DIFFICULTIES = ["easy", "medium", "hard","expert","master"];
 
 function isWild(card) {
   return card.type === "wild" || card.type === "wild4";
@@ -38,14 +38,6 @@ function playableCards(state) {
   return hand.filter((card) => canPlay(card, hand, top, state.currentColor,state));
 }
 
-// Total cards held by every player except seat `me`.
-function opponentCardTotal(hands, me) {
-  return hands.reduce(
-    (sum, hand, i) => (i === me ? sum : sum + hand.length),
-    0,
-  );
-}
-
 // EASY: plays a random legal card. Wilds get a random colour.
 function chooseEasy(state, options) {
   const card = pickRandom(options);
@@ -76,54 +68,26 @@ function chooseMedium(state, options) {
   return { cardId: card.id, colour: isWild(card) ? bestColour(hand) : null };
 }
 
-// HARD: scores the result of a move for the AI at seat `me`. Higher is better.
-// It starts from the Medium ranking, then adds a lookahead for opponents and the next turn.
-function scoreHard(before, after, me, card) {
-  if (after.winner === me) return 1000;
-
-  // Start from the Medium ranking, so action cards and high numbers come first.
-  let score = mediumPriority(card);
-
-  // Making opponents draw cards is good for us.
-  score +=
-    2 *
-    (opponentCardTotal(after.hands, me) - opponentCardTotal(before.hands, me));
-
-  // Count the cards we could play on our next turn. The small weight means it only breaks close calls.
-  const hand = after.hands[me];
-  const playableNext = hand.filter((c) =>
-    canPlay(c, hand, after.discardPile.at(-1), after.currentColor,after),
-  ).length;
-  score += playableNext;
-  if(card.type==="flip"){
-    // Evaluate only the next seat's already visible reverse faces.
-    const rival=before.hands[after.currentPlayer].map(c=>c.back)
-    const replies=rival.filter(c=>canPlay(c,rival,card.back,after.currentColor)).length
-    if(!replies)score+=10
-    else if(rival.length===1)score-=80
-    else score-=replies*2
-  }
-
-  return score;
-}
-
-// HARD: tries every legal move (and every colour for wilds) through the real
-// game engine, then keeps the move with the best score.
+// HARD: rank legal moves from information visible to the AI.
 function chooseHard(state, options) {
-  const me = state.currentPlayer;
-  let best = null;
-
-  for (const card of options) {
-    const colours = isWild(card) ? COLORS : [null];
-    for (const colour of colours) {
-      const after = playCard(state, card.id, colour);
-      const score = scoreHard(state, after, me, card);
-      if (best === null || score > best.score) {
-        best = { cardId: card.id, colour, score };
+  // Only the bot's hand, visible discard history and rival hand counts.
+  const hand=state.hands[state.currentPlayer],n=state.numPlayers;
+  const rival=state.hands[(state.currentPlayer+state.direction+n)%n].length;
+  let best;
+  for(const card of options){
+    for(const colour of isWild(card)?COLORS:[card.color]){
+      const rest=hand.filter(x=>x.id!==card.id);
+      const follow=rest.filter(x=>x.color===colour||x.value===card.value||isWild(x)).length;
+      let score=mediumPriority(card)+follow*4+(rival<=2&&["skip","draw2","wild4","blast","nova"].includes(card.type)?30:0);
+      if(card.type==="swap"&&rival>rest.length)score-=40;
+      if(card.type==="flip"&&state.mode==="Dimension Flip"){
+        const backs=state.hands[(state.currentPlayer+state.direction+n)%n].map(x=>x.back);
+        score-=backs.filter(x=>x&&canPlay(x,backs,card.back,card.back.color)).length*3;
       }
+      if(!rest.length)score+=1000;
+      if(!best||score>best.score)best={cardId:card.id,colour:isWild(card)?colour:null,score};
     }
   }
-
   return best;
 }
 
@@ -134,6 +98,10 @@ function personality(type){
   const score=c=>{
     const attack=({blast:5,nova:8,draw2:2,wild4:4,shadow:3,skip:1})[c.type]||0
     if(type==="aggressive")return attack*10+mediumPriority(c)
+    if(type==="collector")return (c.color===best?15:0)+mediumPriority(c);
+    if(type==="sprinter")return c.type==="pulse"?70:c.type==="number"?25:mediumPriority(c);
+    if(type==="trickster")return ["flip","swap","mystery","reverse"].includes(c.type)?65:mediumPriority(c);
+    if(type==="patient")return isWild(c)?-30:c.type==="number"?20:mediumPriority(c);
     if(type==="defensive")return c.type==="number"?30+Number(c.value):-attack
     return (c.color===best?10:0)+mediumPriority(c)-state.discardPile.filter(x=>x.color===c.color).length*.3
   }
@@ -155,7 +123,16 @@ function chooseMaster(state,options){
  }
  return best
 }
-const CHOOSERS = {master:chooseMaster,aggressive:personality("aggressive"),defensive:personality("defensive"),strategic:personality("strategic"),random:(s,o)=>pickRandom([chooseEasy,chooseHard,chooseMedium])(s,o),expert:(s,o)=>o.some(c=>c.type==="swap")&&s.hands[s.currentPlayer].length<4&&o.some(c=>c.type!=="swap")?chooseHard(s,o.filter(c=>c.type!=="swap")):chooseHard(s,o), easy: chooseEasy, medium: chooseMedium, hard: chooseHard };
+function adaptive(state,options){
+ const me=state.currentPlayer,hand=state.hands[me],danger=Math.min(...state.hands.filter((_,i)=>i!==me&&!state.out?.includes(i)).map(x=>x.length));
+ if(danger<=2)return chooseMaster(state,options);
+ const colors=colourCounts(hand),recent=state.discardPile.slice(-8);
+ const score=c=>mediumPriority(c)+3*(colors[c.color]||0)-recent.filter(x=>x.color===c.color).length*2+(c.type==="pulse"?18:0);
+ const card=options.slice().sort((a,b)=>score(b)-score(a))[0];
+ return {cardId:card.id,colour:isWild(card)?bestColour(hand):null};
+}
+export const PERSONALITIES=["aggressive","defensive","strategic","random","collector","sprinter","trickster","patient"];
+const CHOOSERS = {collector:personality("collector"),sprinter:personality("sprinter"),trickster:personality("trickster"),patient:personality("patient"),adaptive,master:chooseMaster,aggressive:personality("aggressive"),defensive:personality("defensive"),strategic:personality("strategic"),random:(s,o)=>pickRandom([chooseEasy,chooseHard,chooseMedium])(s,o),expert:(s,o)=>o.some(c=>c.type==="swap")&&s.hands[s.currentPlayer].length<4&&o.some(c=>c.type!=="swap")?chooseHard(s,o.filter(c=>c.type!=="swap")):chooseHard(s,o), easy: chooseEasy, medium: chooseMedium, hard: chooseHard };
 
 // Makes one move for the current player (an AI seat). Returns the updated game state.
 // If the AI has no legal card, it draws instead.

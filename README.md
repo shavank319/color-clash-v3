@@ -1,19 +1,35 @@
-# Color Clash V60 — release candidate
+# Color Clash V300 — development candidate
+A combined V101–V200 development cycle based on V100. Ten original Color Clash game modes, accounts, 15-second default timer, room creation and joins, Dimension Flip outward faces and unlimited hand size, chat and opt-in voice preserved.
 
-Built from the V20 Color Clash source. See START-HERE.md for launching and DEPLOY.md for deployment. FEATURES.md tracks the V21–V60 roadmap and remaining limitations. TEST_RESULTS.txt records verification.
+## What's changed in V300
+- 19 selectable modes (nine new original variants and the existing Battle Royale upgraded); Classic still defaults to 15 seconds.
+- Five AI levels and eight named personalities, with opponent scoring based on public information.
+- Responsive design polish and a 240-entry procedural cosmetic catalog. Local progression and account-owned purchases are separate.
+- Account collection ownership/equipping checks, new reactions and nine competitive rank tiers.
+- Read PROGRESS-V300.md, CHANGELOG-V300.md, TEST-REPORT-V300.md and LIMITATIONS-V300.md before considering deployment.
 
-## Play and edit
+## Local setup
+Extract the whole ZIP to a new folder. Install Node.js 24 or 26. Double-click Start-Color-Clash.cmd on Windows. It installs dev dependencies, builds and selects an unused local port from 3012–3031. Open the URL printed in the terminal. It does not kill your existing server.
+On other platforms: run npm ci --include=dev, npm run build, npm run local. Use the printed port. To start the deployable server, use npm start.
 
-- Windows: extract the ZIP and run Start-Color-Clash.cmd with Node.js 24 or 26 installed.
-- Other platforms: npm ci --include=dev, npm run build, npm start. Open http://localhost:3012.
-- Offline: open Color-Clash-V60-Offline.html in a modern browser.
-- Original online URL: https://color-clash-v3-online.onrender.com/online. This release does not change that live service.
-- npm test, npm run test:ui, npm run lint, node scripts/load-test.mjs. Rebuild standalone pages using node standalone.mjs.
+## Retained V200.1 performance improvements
+- WebSocket-first with polling fallback, asynchronous rate-limited password hashing, one shared public view per turn, batched secure shuffle and less repeated hand calculation; durable checkpoints remain immediate. See PERFORMANCE.md and FEATURE-INVENTORY.md.
 
-## Gameplay
+## Retained V200.1 features
+- Pulse Arena, adaptive AI, nine-stage solo campaign and interactive tutorial.
+- Custom rules (Classic stack, starting cards, timer, draw count, catch penalty) and optional continuation with bots in casual online rooms.
+- Authenticated ranked 2v2 and separate team leaderboard.
+- Scheduled 4/8/16/32-player single-elimination bracket (both opponents must be connected and outside rooms), server-confirmed match result.
+- Account-scoped server replay timeline and mode statistics.
+- Mutual-friend private messages; separate global and club chat.
+- Explicit device preference sync and synchronized equipped earned cosmetic. Optional Google account linking.
+- Holographic animated skin, original procedural action effects, Hindi tutorial and spoken announcements.
+- Backup and isolated restore check, moderation diagnostics and capacity limits.
 
-Original Classic, Dimension Flip, Chaos and Survival remain. Select player count first in the local menu. Dimension Flip displays opponents' outward faces while hiding inner faces, previews a legal Flip and has no hand-size elimination. New modes include Speed Clash, Team Battle, Mystery Cards, Hardcore and Battle Royale. The default turn lasts 15 seconds, with an explicit 5-second Speed Clash exception. Local Custom and casual online room settings permit different timers and initial hands. Team Battle alternates seats, and online supports 4 or 6 players. Private cups remain available for non-team modes.
+- Password-protected rooms, host controls, optional encrypted casual room recovery, local match resume.
+- Account export and confirmed deletion, push-to-talk and per-player volume, color symbols, data saver, free seasonal reward tiers, new earned skins, Elo placements and help/bug reporting.
 
-Online includes optional accounts, friends, room codes, public room discovery, private and public cups, reconnect tickets, text chat, opt-in voice, reaction controls and rankings. The Community hub contains missions, earned coins, cosmetics, search, club membership, weekly club standings, chat, reports, blocks and account history. Campaign and local replays remain device-local. Browser-based install support is retained. No real-money purchases.
+## Verification and deployment
+Read FEATURES.md and TEST_RESULTS.txt before deployment. Existing earlier roadmap coverage in FEATURES-V21-V60.md and FEATURES-V61-V100.md. Read DEPLOY.md for the existing Render service. This archive does not deploy the live service. Review the V300 draft pull request and test on a staging checkout before merging.
 
-Server gameplay is authoritative. Do not deploy without checking the documented security and operational limits. The QR encoder in server/qr is the vendored QRCode implementation from qrcode-terminal; notices are included. Existing original audio is retained.
+The QR encoder in server/qr is vendored from qrcode-terminal with notices. Existing original music retained. No paid random rewards or real-money purchases.

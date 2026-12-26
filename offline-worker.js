@@ -2,7 +2,7 @@
 const CACHE=__CACHE_NAME__;
 const FILES=__PRECACHE__;
 self.addEventListener("install",event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(file=>new Request(file,{cache:"reload"})))));
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.filter(file=>!file.endsWith(".mp3")).map(file=>new Request(file,{cache:"reload"})))));
 });
 self.addEventListener("activate",event=>{
   event.waitUntil((async()=>{
@@ -26,6 +26,10 @@ self.addEventListener("fetch",event=>{
       }catch{ /* Offline */ }
     }
     const cache=await caches.open(CACHE);
-    return await cache.match(page?"/index.html":url.pathname)||fetch(r);
+    const cached=await cache.match(page?"/index.html":url.pathname);
+    if(cached)return cached;
+    const live=await fetch(r);
+    if(live.ok&&url.pathname.endsWith(".mp3"))await cache.put(url.pathname,live.clone());
+    return live;
   })());
 });

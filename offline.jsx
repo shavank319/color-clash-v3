@@ -1,4 +1,5 @@
 import {createRoot} from "react-dom/client"
+import "./src/v300.css"
 import "./src/index.css"
 import "./src/arena.css"
 import App from "./src/App.jsx"

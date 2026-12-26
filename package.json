@@ -1,7 +1,7 @@
 {
   "name": "color-clash",
   "private": true,
-  "version": "60.0.0",
+  "version": "300.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,9 @@
     "start": "node server/index.js",
     "test": "node --test",
     "test:ui": "node render-smoke.mjs",
-    "play": "npm run build && npm start"
+    "play": "npm run build && npm start",
+    "local": "node scripts/start-local.mjs",
+    "test:load": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

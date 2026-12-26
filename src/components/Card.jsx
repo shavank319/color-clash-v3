@@ -2,7 +2,7 @@ import {memo} from "react";
 import "./Card.css";
 
 const marks = { Skip: "⊘", Rev: "⇄", W: "✦" };
-const names = { "✧":"Mystery", "↻":"Flip","⇆":"Swap","☾":"Eclipse","+3":"Shadow","+5":"Blast","+8":"Nova", Skip: "Skip", Rev: "Reverse", W: "Wild", "+2": "Draw Two", "+4": "Wild Four" };
+const names = { "◈":"Pulse","◇":"Shield", "✧":"Mystery", "↻":"Flip","⇆":"Swap","☾":"Eclipse","+3":"Shadow","+5":"Blast","+8":"Nova", Skip: "Skip", Rev: "Reverse", W: "Wild", "+2": "Draw Two", "+4": "Wild Four" };
 
 function Card({ color, value, faceDown = false, animate = false }) {
   const label = marks[value] || value;
@@ -17,7 +17,7 @@ function Card({ color, value, faceDown = false, animate = false }) {
         </>
       ) : (
         <>
-          <span className="cc-corner">{label}</span>
+          <span className="cc-corner">{label}</span><span className="cc-color-symbol">{{red:"▲",yellow:"◆",green:"●",blue:"■",black:"✦",orange:"⬟",pink:"♥",purple:"✚",teal:"◒"}[color]||color?.slice(0,1).toUpperCase()}</span>
           <div className="cc-card-shape"><span className={`cc-mark ${String(label).length > 1 ? "cc-mark-wide" : ""}`}>{label}</span></div>
           {names[value] && <span className="cc-action-name">{names[value]}</span>}
           <span className="cc-corner cc-corner-bottom">{label}</span>

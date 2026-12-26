@@ -8,3 +8,7 @@ export function itemStyle(item){return {"--collect-hue":item.hue,"--collect-angl
 export function localUnlocked(item,xp){return Math.max(0,Number(xp)||0)>=200*(item.level-1)}
 export const emotes=["✦","♥","☀","⚡","◆","☾","✿","★","☄","☁","♟","♫","✧","❄","☘","♜","☕","✌","🌈","🎉","🌀","🎈","💎","🌟","🎩","🚀","🍀","🔮","🎊","🏆"]
 export function collectionPrice(item){return item.level===1?0:25*item.level}
+
+// A unique pair of original geometric motifs for each numbered variant.
+const motifs=["✦","◆","●","▲","▰","⬡","✺","✧","◈","◉"];
+export function itemMotif(item){const i=Number(item.id.split("-")[1]);return motifs[i%10]+motifs[Math.floor(i/10)%10]}

@@ -78,7 +78,9 @@ function chooseHard(state, options) {
     for(const colour of isWild(card)?COLORS:[card.color]){
       const rest=hand.filter(x=>x.id!==card.id);
       const follow=rest.filter(x=>x.color===colour||x.value===card.value||isWild(x)).length;
-      let score=mediumPriority(card)+follow*4+(rival<=2&&["skip","draw2","wild4","blast","nova"].includes(card.type)?30:0);
+      const team=["Team Battle","Team Clash","Teams"].includes(state.mode)
+      const recent=state.discardPile.slice(-20).filter(c=>c.color===colour).length
+      let score=mediumPriority(card)+follow*4-recent*.15+(team&&rival<=2&&card.type==="skip"?9:0)+(rival<=2&&["skip","draw2","wild4","blast","nova"].includes(card.type)?30:0);
       if(card.type==="swap"&&rival>rest.length)score-=40;
       if(card.type==="flip"&&state.mode==="Dimension Flip"){
         const backs=state.hands[(state.currentPlayer+state.direction+n)%n].map(x=>x.back);

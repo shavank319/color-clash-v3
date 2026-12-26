@@ -1,0 +1,103 @@
+# V301–V400 completion checklist
+Status reflects this development run; retained features do not count as new complete work.
+
+- V301 — Distributed multiplayer server architecture. **Outstanding.** Not implemented; external infrastructure needed.
+- V302 — Regional matchmaking. **Outstanding.** Not implemented; external infrastructure needed.
+- V303 — Automatic fastest-server selection. **Outstanding.** Not implemented; external infrastructure needed.
+- V304 — Room creation and joining speed optimization. **Partial / retained.** Retained fast joins; local 80-client test, no new join algorithm
+- V305 — Network lag compensation and synchronization. **Partial / retained.** Retained server-authoritative deadlines and stale-action rejection; not new lag compensation
+- V306 — Improved host migration. **Partial / retained.** Existing host transfer retained; no new migration
+- V307 — Automatic server crash recovery. **Partial / retained.** Existing encrypted room checkpoint recovery retained; backup rotation added, no new crash failover
+- V308 — Live ping and network quality indicators. **Partial / retained.** Ping metadata and existing live ping, region/uptime health
+- V309 — Large-scale local multiplayer stress testing. **Implemented / local evidence.** 80 clients/40 rooms and dedicated benchmark locally passed
+- V310 — Reconnection and disconnected-player recovery optimization. **Partial / retained.** Existing seat recovery tested; new parties remain ephemeral
+- V311 — Complete premium frontend redesign. **Partial / retained.** Responsive CSS refresh, not full redesign
+- V312 — Animated main menu. **Partial / retained.** Optional animated hero cards, existing menu
+- V313 — Improved lobby animations. **Partial / retained.** Party/event panels and CSS refresh; existing lobby animations
+- V314 — Smooth card dealing, flipping, drawing and throwing. **Partial / retained.** Prior card animation retained
+- V315 — Special effects for every game mode. **Partial / retained.** Prior mode effects retained; no new full set
+- V316 — Advanced particle effects. **Partial / retained.** Existing effects retained, no new advanced particles
+- V317 — Unique victory and defeat animations. **Partial / retained.** Existing victory effect plus cosmetic previews; not unique defeat set
+- V318 — Interactive animated backgrounds. **Partial / retained.** New animated preview motifs, existing backgrounds
+- V319 — Improved mobile touch controls. **Partial / retained.** Mobile touch targets and scrollable practice cards, no physical test
+- V320 — Graphics optimization targeting smooth 60 FPS. **Partial / retained.** Low quality/reduced motion supported; 60 FPS unmeasured
+- V321 — Interactive tutorials for all 19 existing game modes. **Partial / retained.** Hands-on all-mode shared engine practice, not bespoke lessons
+- V322 — Advanced AI endgame planning. **Partial / retained.** Minor public-information scoring refinement
+- V323 — Fair card memory and public-information analysis. **Partial / retained.** Public discard frequencies added to hard scoring; prior fairness retained
+- V324 — Human-like AI decision-making. **Partial / retained.** Prior personalities retained
+- V325 — Improve all five AI difficulty levels. **Partial / retained.** Small hard AI update, regression tested; not all levels substantially changed
+- V326 — Team-based AI coordination. **Partial / retained.** Basic team-aware scoring, no coordinated team strategy
+- V327 — Adaptive difficulty. **Partial / retained.** Prior adaptive bot retained
+- V328 — Individual gameplay effects for every mode. **Partial / retained.** Prior effects retained; no individual new set
+- V329 — Complete game-mode balancing. **Partial / retained.** Existing simulations passed, no manual balance study
+- V330 — Manual and automated gameplay testing. **Partial / retained.** Automated regression passed; manual browser unavailable
+- V331 — Community-wide missions. **Implemented / local evidence.** Community match target and atomic claim
+- V332 — Automatic live-event scheduling. **Partial / retained.** Deterministic UTC daily/weekend events; no admin scheduler
+- V333 — Weekend competitions. **Partial / retained.** Weekend arena mission; no separate tournament
+- V334 — Seasonal game events. **Partial / retained.** Prior seasonal rewards retained; no new seasonal scheduler
+- V335 — Advanced daily challenges. **Implemented / local evidence.** Daily color rally individual/community targets
+- V336 — Special event rewards. **Implemented / local evidence.** Atomic event reward claim
+- V337 — Live event countdowns. **Implemented / local evidence.** Live countdown plus refresh
+- V338 — Event-specific leaderboards. **Implemented / local evidence.** Event wins/games leaderboard
+- V339 — Expanded free season pass. **Partial / retained.** Prior season-pass tiers preserved, no expansion
+- V340 — Limited-time cosmetic rewards. **Outstanding.** No limited-time cosmetic unlock
+- V341 — Multiplayer party creation. **Implemented / local evidence.** Parties create with account
+- V342 — Party matchmaking. **Partial / retained.** Party opens shared private room; no opposing-party matchmaking
+- V343 — Party invitations. **Implemented / local evidence.** Mutual unblocked friend invitations, explicit acceptance and expiry
+- V344 — Party leader controls. **Implemented / local evidence.** Leader-only launch/remove/disband
+- V345 — Clan leader, officer and member roles. **Implemented / local evidence.** Leader/officer/member permissions
+- V346 — Clan missions. **Implemented / local evidence.** Club win target and atomic reward
+- V347 — Clan-versus-clan competitions. **Outstanding.** No clan-vs-clan matchmaking
+- V348 — Improved friends list and online presence. **Partial / retained.** Party online indicator and existing friends presence
+- V349 — Advanced privacy, reporting, blocking and muting controls. **Partial / retained.** Role and invitation checks; prior privacy/moderation retained
+- V350 — Group voice and communication improvements. **Partial / retained.** Existing room group voice preserved; no voice architecture change
+- V351 — Friends-only leaderboards. **Implemented / local evidence.** Friends wins and XP ranking
+- V352 — Regional leaderboards. **Outstanding.** Not implemented
+- V353 — Championship qualification rounds. **Outstanding.** Not implemented
+- V354 — Championship finals and bracket progression. **Partial / retained.** Existing brackets retained
+- V355 — Server-validated competitive rewards. **Partial / retained.** Existing rewards retained, new event reward protection
+- V356 — Tournament spectator improvements. **Partial / retained.** Existing spectator functionality retained
+- V357 — Detailed player statistics. **Partial / retained.** Existing account stats and event ranking
+- V358 — Match performance analysis. **Outstanding.** No new match analysis
+- V359 — Competitive integrity and anti-cheat systems. **Partial / retained.** Existing authority and new reward checks; no competitive detector
+- V360 — Automated tournament scheduling. **Outstanding.** No new tournament scheduler
+- V361 — 50 individually designed player avatars. **Partial / retained.** Geometric motifs and color preview, not original illustrated avatars
+- V362 — 30 distinctive card-back designs. **Partial / retained.** New preview motifs; existing card-back palette
+- V363 — 20 premium table themes. **Partial / retained.** Existing theme collection retained
+- V364 — 20 unique animated profile frames. **Partial / retained.** Animated frame previews, not 20 unique animations
+- V365 — 30 animated emotes. **Partial / retained.** Animated emote previews, existing transmitted emotes
+- V366 — 15 individual victory animations. **Partial / retained.** Animated victory previews, existing action effects
+- V367 — 15 individual card-play animations. **Partial / retained.** Animated effect previews, not unique card animations
+- V368 — 30 distinctive achievement badge designs. **Partial / retained.** Badge motif previews; existing badges
+- V369 — 10 unique animated backgrounds. **Partial / retained.** Background preview patterns and prior animations
+- V370 — Persistent cosmetic synchronization across devices and multiplayer rooms. **Partial / retained.** Community equipment sync plus lobby avatar/title; incomplete cross-client effects
+- V371 — New original background soundtracks. **Implemented / local evidence.** Three new original procedural music tracks, previous audio retained
+- V372 — Mode-specific background music. **Partial / retained.** Mode-group soundtrack selection
+- V373 — Dynamic competitive music. **Outstanding.** No dynamic game-intensity soundtrack
+- V374 — Improved card sound effects. **Partial / retained.** Existing sound effects preserved
+- V375 — Unique special attack sounds. **Partial / retained.** Existing special sounds preserved
+- V376 — Original victory and defeat music. **Partial / retained.** Existing win/lose sounds preserved
+- V377 — Voice noise suppression. **Partial / retained.** Existing microphone noise suppression request retained
+- V378 — Voice echo cancellation. **Partial / retained.** Existing echo cancellation request retained, physical test unavailable
+- V379 — Optional TURN relay configuration and connectivity improvements. **Partial / retained.** Existing TURN configuration retained; no relay credentials
+- V380 — Cross-device voice testing. **Partial / retained.** Prior simulated voice regressions passed, no cross-network hardware
+- V381 — Advanced server-side cheat detection. **Partial / retained.** Existing server authority; no advanced detector
+- V382 — Suspicious gameplay and collusion detection. **Outstanding.** Not implemented
+- V383 — Abuse monitoring and moderation improvements. **Partial / retained.** Existing moderation and party permission checks; no monitoring service
+- V384 — Distributed database compatibility. **Outstanding.** Not implemented; SQLite remains
+- V385 — Horizontal server scaling support. **Outstanding.** Not implemented; single-instance
+- V386 — Production error monitoring and health checks. **Partial / retained.** New /health/details endpoint; no external monitoring service
+- V387 — Automated database backup functionality. **Implemented / local evidence.** Optional periodic backup rotation script
+- V388 — Disaster recovery and backup restoration testing. **Implemented / local evidence.** Synthetic backup/restore verified
+- V389 — Defensive security testing. **Partial / retained.** Local authorization and duplicate-claim tests, dependency audit
+- V390 — Long-duration server stress testing. **Partial / retained.** Short load run, no long soak
+- V391 — Android compatibility testing. **Outstanding.** Not tested on Android device
+- V392 — iPhone compatibility testing. **Outstanding.** Not tested on iPhone
+- V393 — Chrome, Edge, Firefox and Safari compatibility testing where available. **Outstanding.** SSR smoke only; Chromium missing
+- V394 — Low-end device optimization. **Partial / retained.** CSS low-quality/reduced-motion retained and touch layouts improved
+- V395 — Memory usage profiling. **Outstanding.** Not profiled
+- V396 — Battery and CPU consumption optimization. **Outstanding.** Not profiled
+- V397 — PWA installation, offline and update testing. **Partial / retained.** Production/offline build passed, actual install/update browser untested
+- V398 — Actual gameplay screenshots and visual inspection. **Outstanding.** No actual screenshots; Chromium unavailable
+- V399 — Closed-beta preparation, regression testing and balancing. **Partial / retained.** Regression tests passed, closed beta not run
+- V400 — Final release validation and packaging. **Partial / retained.** Verified package and development checks, release approval outstanding

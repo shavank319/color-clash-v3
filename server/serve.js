@@ -5,7 +5,7 @@ export function serve(req,res){
   res.setHeader("X-Frame-Options","DENY")
   res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https: wss:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
   const path=req.url.split("?")[0]
-  res.setHeader("X-Color-Clash-Version","300.0.0")
+  res.setHeader("X-Color-Clash-Version","400.0.0")
   if(path==="/online/"){res.writeHead(308,{Location:req.url.replace("/online/","/online")});res.end();return}
   if(path==="/health"){res.end("OK");return}
   const file=["/","/online"].includes(path)?"/index.html":path

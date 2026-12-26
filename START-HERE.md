@@ -1,7 +1,7 @@
-# Start Color Clash V300
+# Start Color Clash V400
 1. Extract the ZIP into a new folder. Keep V100 and your existing account key as backup.
 2. Double-click Start-Color-Clash.cmd. The launcher chooses port 3012 or the next free port (up to 3031). Wait for the build and follow the exact URL printed in the terminal. No need to stop the older game.
-3. For offline play, open Color-Clash-V300-Offline.html. It includes local game modes and campaign. Server features require the Node server.
+3. For offline play, open Color-Clash-V400-Offline.html. It includes local game modes and campaign. Server features require the Node server.
 4. For online play on separate devices, deploy one service using DEPLOY.md. The local launcher is bound to loopback for safety. It is not a public server.
 5. Select player count followed by deck. Try Pulse Arena: a matching Pulse gives an extra turn, Shield clears the attack. Select Casual Classic custom rules in room settings, or local Custom mode.
 6. Online: create a room or join with code. For casual matches enable bot continuation before starting if desired. No reward for a permanent bot-assisted match.

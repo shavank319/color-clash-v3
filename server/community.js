@@ -1,3 +1,4 @@
+import {eventStore} from "./events.js"
 import {itemById,collectionPrice} from "../src/game/collection.js"
 import {teamMode} from "../src/game/modes.js"
 import {replayStore} from "./replays.js"
@@ -10,6 +11,7 @@ export function communityStore(db){
  CREATE INDEX IF NOT EXISTS direct_sender ON direct_messages(sender,created);
  CREATE INDEX IF NOT EXISTS direct_recipient ON direct_messages(recipient,created);
  CREATE TABLE IF NOT EXISTS blocks(owner TEXT,target TEXT,PRIMARY KEY(owner,target));
+ CREATE TABLE IF NOT EXISTS club_roles(handle TEXT PRIMARY KEY,role TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS clubs(name TEXT PRIMARY KEY,owner TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS members(handle TEXT PRIMARY KEY,club TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,reporter TEXT,target TEXT,reason TEXT,created INTEGER,status TEXT DEFAULT 'open');
@@ -23,6 +25,7 @@ export function communityStore(db){
  CREATE TABLE IF NOT EXISTS recovery(handle TEXT PRIMARY KEY,digest TEXT);
  CREATE TABLE IF NOT EXISTS bug_reports(id TEXT PRIMARY KEY,handle TEXT,body TEXT,created INTEGER);
  `)
+ const events=eventStore(db)
  const get=(q,...args)=>db.prepare(q).get(...args)
  const all=(q,...args)=>db.prepare(q).all(...args)
  const run=(q,...args)=>db.prepare(q).run(...args)
@@ -41,7 +44,8 @@ export function communityStore(db){
   const missions={daily:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,day).n,weekly:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,week).n}
   const month=Date.UTC(new Date(day).getUTCFullYear(),new Date(day).getUTCMonth(),1)
   const season={wins:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,month).n,games:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,month).n,tiers:[{wins:15,coins:200},{wins:30,coins:300},{wins:50,coins:500}]}
-  return {...user,collection:Object.fromEntries(all("SELECT kind,item FROM collection_equipped WHERE handle=?",h).map(r=>[r.kind,r.item])),missions,season,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
+  const club=members(h),clubOwner=club?get("SELECT owner FROM clubs WHERE name=?",club)?.owner:null
+  return {...user,event:events.view(h),clubOwner,clubRoster:club?all("SELECT m.handle,COALESCE(r.role,'member') role FROM members m LEFT JOIN club_roles r ON r.handle=m.handle WHERE m.club=? ORDER BY m.handle",club).map(m=>({...m,role:m.handle===clubOwner?"leader":m.role})):[],friendsRanking:all("SELECT u.handle,u.wins,u.xp FROM users u JOIN links l ON l.recipient=u.handle JOIN links r ON r.sender=u.handle AND r.recipient=l.sender WHERE l.sender=? ORDER BY u.wins DESC,u.xp DESC LIMIT 30",h).filter(u=>!blocked(h,u.handle)),collection:Object.fromEntries(all("SELECT kind,item FROM collection_equipped WHERE handle=?",h).map(r=>[r.kind,r.item])),missions,season,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
    badges:all("SELECT period FROM rewards WHERE handle=? ORDER BY period",h).map(r=>r.period.split(":")[0]).filter((v,i,a)=>a.indexOf(v)===i),
    history:all("SELECT id,mode,won,created FROM match_log WHERE handle=? ORDER BY created DESC LIMIT 30",h),
    clubs:all("SELECT c.name,COUNT(m.handle) members,COALESCE(SUM((SELECT COUNT(*) FROM match_log l WHERE l.handle=m.handle AND l.won=1 AND l.created>=?)),0) wins FROM clubs c LEFT JOIN members m ON m.club=c.name GROUP BY c.name ORDER BY wins DESC,c.name LIMIT 30",week),
@@ -77,6 +81,9 @@ export function communityStore(db){
    if(!h||banned(h))return fail("Sign in with an active account.")
    const target=clean(req?.target).toLowerCase(),action=req?.action
    try{
+    if(action==="eventClaim"||action==="clubClaim"){const result=events.claim(h,action==="clubClaim"?"club":"event");if(!result.ok)return fail(result.error)}
+    if(action==="clubRole"){const club=members(h);if(!club||get("SELECT owner FROM clubs WHERE name=?",club)?.owner!==h||target===h||members(target)!==club||!["officer","member"].includes(req.role))return fail("Only a club leader can change roles.");run("INSERT OR REPLACE INTO club_roles VALUES(?,?)",target,req.role)}
+    if(action==="clubKick"){const club=members(h),owner=club&&get("SELECT owner FROM clubs WHERE name=?",club)?.owner;if(!club||members(target)!==club||target===owner||target===h||!(owner===h||(get("SELECT role FROM club_roles WHERE handle=?",h)?.role==="officer"&&get("SELECT role FROM club_roles WHERE handle=?",target)?.role!=="officer")))return fail("Insufficient role.");run("DELETE FROM club_roles WHERE handle=?",target);run("DELETE FROM members WHERE handle=?",target)}
     if(action==="replay"){const result=replay.read(h,req.id);return result?ack({ok:true,replay:result}):fail("Replay expired or unavailable.")}
     if(action==="syncSave"){sync.save(h,req.prefs);return ack({ok:true})}
     if(action==="syncLoad")return ack({ok:true,data:sync.load(h)})
@@ -116,7 +123,8 @@ export function communityStore(db){
     }
     if(action==="leaveClub"){
      const club=members(h)
-     run("DELETE FROM members WHERE handle=?",h)
+     run("DELETE FROM members WHERE handle=?",h);run("DELETE FROM club_roles WHERE handle=?",h)
+     if(club)run("UPDATE clubs SET owner=(SELECT MIN(handle) FROM members WHERE club=?) WHERE name=? AND owner=? AND EXISTS(SELECT 1 FROM members WHERE club=?)",club,club,h,club)
      if(club&&!get("SELECT handle FROM members WHERE club=?",club))run("DELETE FROM clubs WHERE name=?",club)
     }
     if(action==="collectionBuy"||action==="collectionEquip"){

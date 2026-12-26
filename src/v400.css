@@ -1,0 +1,18 @@
+:root{--surface:#111d2d;--surface-raised:#1a2b3c;--line:#92bce329;--accent:#bafc77}
+.app-shell{max-width:1280px;margin:0 auto}.app-header{border-bottom:1px solid var(--line);background:linear-gradient(95deg,#152e43,#1b2038);box-shadow:0 9px 32px #0003}
+.app-shell .hero{background:radial-gradient(ellipse at 80% 24%,#6879a660,transparent 60%),linear-gradient(138deg,#173f48,#293754 55%,#251f43);border:1px solid #b9e3fb30}
+.hero h1{letter-spacing:-.045em}.hero-cards{transform:rotate(-2deg)}.panel,.hub-panel{border-color:var(--line);border-radius:18px}
+.variants{grid-template-columns:repeat(auto-fit,minmax(156px,1fr))}.variants button{padding:14px 12px;min-height:72px;grid-template-columns:32px 1fr}
+.party-panel,.event-panel,.mode-practice{border:1px solid var(--line);border-radius:16px;padding:12px;background:linear-gradient(145deg,#192d40,#121b2b)}
+.party-person{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}
+.event-panel progress{width:100%;accent-color:var(--accent)}.event-panel h3{margin:0}.event-panel>.field{margin:12px 0}.mode-practice .tutorial-cards{display:flex;overflow-x:auto;gap:8px}.mode-practice .tutorial-cards button{flex:0 0 auto;padding:5px}.mode-practice .tutorial-cards button:focus-visible{outline:3px solid var(--accent)}
+.collect-swatch{position:relative;overflow:hidden;isolation:isolate}.collect-swatch .art-shape{font-size:28px;text-shadow:0 2px 9px #0006;transform:rotate(var(--collect-angle));z-index:1}
+.collect-swatch[data-art-kind=avatar] .art-shape{transform:none;font-size:30px}.collect-swatch[data-art-kind=frame]{border:3px double #fff8;outline:1px solid #ffffff2b;outline-offset:-5px}
+.collect-swatch[data-art-kind=background]{background:conic-gradient(from var(--collect-angle),hsl(var(--collect-hue) 54% 24%),hsl(var(--collect-hue) 80% 55%),#101d30,hsl(var(--collect-hue) 54% 24%))}
+@keyframes v400-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(1deg)}}
+@keyframes v400-art{0%,100%{scale:1;opacity:.85}50%{scale:1.12;opacity:1}}
+:root[data-motion=on][data-quality=ultra] .hero-cards{animation:v400-float 4s ease-in-out infinite}
+:root[data-motion=on] .collect-swatch:is([data-art-kind=emote],[data-art-kind=victory],[data-art-kind=effect],[data-art-kind=frame]) .art-shape{animation:v400-art 1.8s ease-in-out infinite}
+:root[data-quality=low] .collect-swatch .art-shape,:root[data-quality=low] .hero-cards{animation:none!important;filter:none}
+@media(max-width:600px){.variants{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.variants button{padding:10px 8px;grid-template-columns:26px 1fr;min-height:64px}.variants strong{font-size:.88rem}.variants small{font-size:.72rem}.party-person{flex-wrap:wrap}.hub-panel button,.party-panel button{min-height:44px}.mode-practice .tutorial-cards{scroll-snap-type:x proximity}.mode-practice .tutorial-cards button{scroll-snap-align:start}}
+@media(prefers-reduced-motion:reduce){.hero-cards,.collect-swatch .art-shape{animation:none!important}}

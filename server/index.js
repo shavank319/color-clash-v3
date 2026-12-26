@@ -1,3 +1,4 @@
+import {createParties} from "./parties.js"
 import {passwordRecordAsync,checkPasswordAsync} from "./room-security.js"
 import {roomRecovery} from "./room-recovery.js"
 import {bracketManager} from "./brackets.js"
@@ -80,8 +81,21 @@ function seatPlayer(socket,name){
   socket.emit("ticket",token);
   const choice=socket.handshake.auth.avatar
   const avatar=["🐯","🦊","🐼","👾","🦉","🦁","🐳","🐸","🦄","🐙","🦋","🦖"].includes(choice)?choice:null
-  return {id:socket.id,avatar,name:socket.data.handle||cleanName(name),handle:socket.data.handle,token,identity:identityOf(socket)};
+  const cosmetics=socket.data.handle?Object.fromEntries(db.prepare("SELECT kind,item FROM collection_equipped WHERE handle=? AND kind IN ('avatar','frame','title','badge')").all(socket.data.handle).map(r=>[r.kind,r.item])):{};
+  return {id:socket.id,avatar,cosmetics,name:socket.data.handle||cleanName(name),handle:socket.data.handle,token,identity:identityOf(socket)};
 }
+const partyManager=createParties({
+ mutual:(a,b)=>!!db.prepare("SELECT 1 FROM links l JOIN links r ON r.sender=l.recipient AND r.recipient=l.sender WHERE l.sender=? AND l.recipient=?").get(a,b),
+ blocked:(a,b)=>!!db.prepare("SELECT 1 FROM blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)").get(a,b,b,a),
+ online:h=>[...io.sockets.sockets.values()].some(s=>s.data.handle===h&&!s.data.deleted&&!community.banned(h)),
+ launch:(handles,mode,leader)=>{
+  mode=deckOf({mode});if(rooms.size>=500||handles.length<2||(teamMode(mode)&&![4,6].includes(handles.length)))return {ok:false,error:"Need 2–6 party members (4 or 6 for teams)."}
+  const clients=handles.map(h=>[...io.sockets.sockets.values()].find(s=>s.data.handle===h&&!s.data.deleted&&!community.banned(h)&&!currentRoom(s)&&!queue.has(s.id)&&!s.data.passwordBusy))
+  if(clients.some(s=>!s))return {ok:false,error:"All members must be online and outside rooms or queues."}
+  const code=makeRoomCode(),room={code,mode,seconds:modeClock(mode),size:mode==="Hardcore"?9:7,hostId:clients[0].id,players:clients.map(s=>seatPlayer(s,s.data.handle)),rules:normalizeRules({},mode),recover:true};
+  rooms.set(code,room);for(const s of clients){s.join(code);s.data.roomCode=code}sendRoomUpdate(io,room);return {ok:true,code}
+ }
+});
 function queueFor(socket,data,ack){
   if(queue.size>=500)return reply(ack,{ok:false,error:"Queue is busy. Try again shortly."});
   if(currentRoom(socket)||queue.has(socket.id))return reply(ack,{ok:false,error:"Already in a room or queue."});
@@ -197,7 +211,7 @@ function roomView(room) {
     players: room.players.map((p, seat) => ({
       id: p.id,
       seat,ready:p.ready!==false,offline:!!p.away,bot:!!p.bot,chatMuted:!!p.chatMuted,
-      avatar:p.avatar,name: p.name,
+      avatar:p.avatar,cosmetics:p.cosmetics,name: p.name,
       isHost: p.id === room.hostId,
     })),
   };
@@ -378,6 +392,7 @@ function checkTurn(room, socket) {
 const auth=googleAuth(db,process.env,fetch,identify)
 const httpServer = createServer(async(req,res)=>{
  res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("X-Frame-Options","DENY");res.setHeader("Referrer-Policy","same-origin");
+ if(req.url==="/health/details"&&req.method==="GET"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify({status:"ok",version:"400.0.0",uptimeSeconds:Math.floor(process.uptime()),region:process.env.SERVER_REGION||"local"}));return}
  if(req.url.length>4096){res.writeHead(414);res.end();return}
  try{if(!await auth(req,res))serve(req,res)}catch{if(!res.headersSent)res.writeHead(500);res.end("Request failed")}
 });
@@ -416,12 +431,13 @@ io.on("connection", (socket) => {
   });
   install(socket,{canDelete:h=>![...io.sockets.sockets.values()].some(s=>s.data.handle===h&&(currentRoom(s)||queue.has(s.id))) && ![...rooms.values()].some(r=>r.players.some(p=>p.handle===h)),onDeleted:h=>{
     for(const peer of io.sockets.sockets.values())if(peer.data.handle===h)peer.data.deleted=true;
-    scores.delete(h);ladder.delete("account:"+h);ladder.delete("team:account:"+h);
+    partyManager.remove(h);scores.delete(h);ladder.delete("account:"+h);ladder.delete("team:account:"+h);
     try{if(scoreFile){writeFileSync(scoreFile+".tmp",JSON.stringify([...scores.values()]),{mode:0o600});renameSync(scoreFile+".tmp",scoreFile)}if(ladderPath){writeFileSync(ladderPath+".tmp",JSON.stringify([...ladder]),{mode:0o600});renameSync(ladderPath+".tmp",ladderPath)}}catch{console.error("Privacy leaderboard update failed")}
   }});
   if(socket.data.handle&&community.banned(socket.data.handle)){socket.disconnect(true);return}
   social(socket,currentRoom);community.install(io,socket);brackets.install(socket);
   installComms(io,socket,currentRoom);
+  socket.on("party",(req,ack)=>{if(typeof ack!=="function")return;if(!socket.data.handle)return reply(ack,{ok:false,error:"Sign in first."});reply(ack,partyManager.action(socket.data.handle,req||{}))});
   socket.on("publicRooms",(_,ack)=>{
     const open=[],watching=[]
     for(const r of rooms.values()){
@@ -455,7 +471,7 @@ io.on("connection", (socket) => {
     const qr=new QRCode(-1,0);qr.addData(origin+"/online?mode=join&code="+room.code);qr.make();
     reply(ack,{ok:true,grid:qr.modules})
   })
-  socket.on("pingGame",(_,ack)=>reply(ack,{ok:true}));
+  socket.on("pingGame",(_,ack)=>reply(ack,{ok:true,serverTime:Date.now(),region:process.env.SERVER_REGION||"local",rooms:rooms.size}));
   socket.on("findMatch",(data,ack)=>{if(!passwordPending(socket,ack))queueFor(socket,data,ack)});
   socket.on("cancelSearch",(_,ack)=>{queue.delete(socket.id);reply(ack,{ok:true})});
   socket.on("resumeSeat",(token,ack)=>{

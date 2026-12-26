@@ -1,3 +1,7 @@
+# V300 staging and rollout instructions
+
+This ZIP is a development candidate. Do not merge or deploy until independent review and staging verification. Create a separate staging service or run locally. Preserve the production URL, persistent disk (ACCOUNT_DB, SCORE_FILE, ROOM_RECOVERY_KEY), credentials, existing environment and Render settings. Backup and verify restore before replacing source. V300 adds one additive SQLite table for collection equips; existing account/reward tables remain unchanged. No database is included in this ZIP. The historical V200 instructions below are retained for context: use the V300 branch instead of V200. Do not replace the production disk with a fresh database.
+
 # Update the existing V3 service
 
 Use the current Render web service for color-clash-v3-online.onrender.com. Keep the same repository and main branch. Use one instance. Deploy the same revision to the old -uapq alias if you still maintain it. Its online page forwards to the primary service. Do not create a second service. A deploy ends active matches and calls. Schedule it between games.

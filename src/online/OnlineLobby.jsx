@@ -3,6 +3,7 @@ import Community from "./Community"
 import RoomComms from "./RoomComms"
 import Account,{Invite,tier} from "./Account"
 import Modes from "../components/Modes"
+import {emotes} from "../game/collection"
 import {modes,teamMode} from "../game/modes"
 import {finish,frame} from "../game/profile";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -326,8 +327,8 @@ function ConnectedLobby() {
     {queue&&!room&&<section className="panel stack"><h2>Searching · {queue}</h2><p>Waiting for another player in this queue.</p><Button onClick={()=>send("cancelSearch",{},()=>setQueue(""))}>Cancel search</Button></section>}
     {!queue&&!room&&!view&&<main className="online-main">
       {invite&&<section className="cup-strip" role="status"><strong>@{invite.from} invited you to {invite.mode}</strong><Button onClick={()=>{if(!name.trim()){setJoinCode(invite.code);document.getElementById("join-friend")?.scrollIntoView();setInvite(null)}else {setJoinCode(invite.code);send("joinRoom",{name,code:invite.code,password:joinPassword})}}}>Accept invitation</Button><Button variant="ghost" onClick={()=>setInvite(null)}>Dismiss</Button></section>}
-      <section className="hero"><div className="hero-copy"><p className="eyebrow">V200.1 · CHAT &amp; VOICE</p><h1>Bring your <span>friends.</span></h1><p>Create a room or join with a code. The chat panel opens when you take a seat. Join voice whenever you’re ready.</p></div><HeroCards/></section>
-      <Modes mode={deck} change={setDeck}/><Account connected={connected} setName={setName} prefs={prefs} setPrefs={setPrefs}/><Community connected={connected}/><Brackets mode={deck} connected={connected}/><div className="online-grid">
+      <section className="hero"><div className="hero-copy"><p className="eyebrow">V300 · CHAT &amp; VOICE</p><h1>Bring your <span>friends.</span></h1><p>Create a room or join with a code. The chat panel opens when you take a seat. Join voice whenever you’re ready.</p></div><HeroCards/></section>
+      <Modes mode={deck} change={setDeck}/><Account connected={connected} setName={setName} prefs={prefs} setPrefs={setPrefs}/><Community connected={connected} setPrefs={setPrefs}/><Brackets mode={deck} connected={connected}/><div className="online-grid">
         <section className="panel stack"><h2>Play online</h2><label className="field"><span>Your name</span><input maxLength={MAX_NAME_LENGTH} value={name} onChange={e=>setName(e.target.value)} placeholder="Player"/></label><div className="two-buttons"><Button disabled={!connected||busy||!name.trim()} onClick={()=>find(false)}>{teamMode(deck)?"Quick 2v2":"Quick match"}</Button><Button disabled={!connected||busy||!name.trim()} variant="secondary" onClick={()=>find(true)}>{teamMode(deck)?"Ranked 2v2":"Ranked duel"}</Button></div>
         <label className="field">Room password (optional)<input type="password" autoComplete="new-password" minLength={4} maxLength={64} value={roomPassword} onChange={e=>setRoomPassword(e.target.value)}/></label><label className="field"><span>Room format</span><select value={cup} onChange={e=>{setCup(Number(e.target.value));setListed(false);setPublicCup(false)}}><option value="0">Single match</option><option value="2">Private cup · First to 2 wins</option><option value="3">Private cup · First to 3 wins</option></select></label>
         {cup>0&&<label className="field-row"><input type="checkbox" checked={publicCup} onChange={e=>{setPublicCup(e.target.checked);setListed(e.target.checked)}}/> List as a public cup</label>}{cup>0&&<small>2–10 players · All players vote between rounds. Leaving the cup resets the standings.</small>}
@@ -345,7 +346,7 @@ function ConnectedLobby() {
     {spectator&&<div className="notice">Spectator view · Take a player seat to use chat and voice.</div>}
     {room?.bracket&&<div className="notice">Competition match · after finishing, leave the room and refresh your bracket.</div>}{room?.cup&&<section className="cup-strip" aria-label="Cup standings"><strong>🏆 {room.cup.champion!=null?room.players[room.cup.champion]?.name+" wins the cup":"Private cup · First to "+room.cup.target}</strong>{room.players.map((p,i)=><span key={p.id}>{p.name} <b>{room.cup.wins[i]||0}</b></span>)}{gameOver&&<small>{room.votes.length}/{room.players.length} ready</small>}</section>}
     {room&&me&&<RoomComms key={room.code} room={room} target={view&&!gameOver?talkTarget:null} inMatch={!!view&&!gameOver}/>}
-    {room&&view&&!spectator&&<div className="reactions">{["👏","🔥","😂","😮","💚","Good game!","Nice move!","One more?"].map(e=><button key={e} onClick={()=>socket.emit("react",e)}>{e}</button>)}</div>}
+    {room&&view&&!spectator&&<div className="reactions">{["👏","🔥","😂","😮","💚","Good game!","Nice move!","One more?",...emotes.filter((_,i)=>prefs.collection?.emote==="emote-"+i)].map(e=><button key={e} onClick={()=>socket.emit("react",e)}>{e}</button>)}</div>}
     {room&&reaction&&<div className="reaction" role="status">{reaction}</div>}
     {room&&!view&&room.quick&&<div className="notice">Opponent left. Leave to start another search.</div>}
     {room&&!view&&!room.quick&&<main className="online-main">

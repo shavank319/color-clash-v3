@@ -1,3 +1,4 @@
+import Collection from "./Collection";
 import {labels} from "../game/locale";
 import FlipTable from "./FlipTable";
 import {info} from "../game/modes";
@@ -68,7 +69,7 @@ export function Settings({ prefs, setPrefs, onClose, sound }) {
     <label className="setting-row"><span><b>Voice announcements</b><small>Speak key match events using device speech</small></span><input type="checkbox" checked={!!prefs.announcements} onChange={e=>setPrefs(p=>({...p,announcements:e.target.checked}))}/></label>
     <label className="setting-row"><span><b>Card skin</b><small>Preview changes at the table</small></span><select value={prefs.skin||"classic"} onChange={e=>setPrefs(p=>({...p,skin:e.target.value}))}><option value="classic">Classic</option><option value="prism">Prism</option><option value="ink">Ink</option><option value="foil">Copper foil</option><option value="holo">Holographic</option></select></label>
     <label className="setting-row"><span><b>Avatar</b><small>Shared when joining a room</small></span><select value={localStorage.getItem("ccAvatar")||""} onChange={e=>{localStorage.setItem("ccAvatar",e.target.value);setPrefs(p=>({...p,avatar:e.target.value}))}}><option value="">Initial</option>{Array.from("🐯🦊🐼👾🦉🦁🐳🐸🦄🐙🦋🦖").map(a=><option key={a}>{a}</option>)}</select></label>
-    <label className="setting-row"><span><b>Color symbols</b><small>Distinguish card colors by shape</small></span><input type="checkbox" checked={!!prefs.colorblind} onChange={e=>setPrefs(p=>({...p,colorblind:e.target.checked}))}/></label><label className="setting-row"><span><b>Data saver</b><small>Low graphics, no streamed music or sound clips</small></span><input type="checkbox" checked={!!prefs.dataSaver} onChange={e=>setPrefs(p=>({...p,dataSaver:e.target.checked}))}/></label><label className="setting-row">{l.language}<select value={prefs.language||"en"} onChange={e=>setPrefs(p=>({...p,language:e.target.value}))}><option value="en">English</option><option value="hi">हिन्दी</option></select></label><details><summary>{l.tutorial}</summary><ol><li>{l.intro}</li><li>{l.flip}</li><li>{l.timer}</li></ol></details><DeviceSettings prefs={prefs} setPrefs={setPrefs}/>
+    <label className="setting-row"><span><b>Color symbols</b><small>Distinguish card colors by shape</small></span><input type="checkbox" checked={!!prefs.colorblind} onChange={e=>setPrefs(p=>({...p,colorblind:e.target.checked}))}/></label><label className="setting-row"><span><b>Data saver</b><small>Low graphics, no streamed music or sound clips</small></span><input type="checkbox" checked={!!prefs.dataSaver} onChange={e=>setPrefs(p=>({...p,dataSaver:e.target.checked}))}/></label><label className="setting-row">{l.language}<select value={prefs.language||"en"} onChange={e=>setPrefs(p=>({...p,language:e.target.value}))}><option value="en">English</option><option value="hi">हिन्दी</option></select></label><details><summary>{l.tutorial}</summary><ol><li>{l.intro}</li><li>{l.flip}</li><li>{l.timer}</li></ol></details><DeviceSettings prefs={prefs} setPrefs={setPrefs}/><Collection prefs={prefs} setPrefs={setPrefs} xp={xp}/>
     <Button className="btn-wide" onClick={onClose}>{l.done}</Button>
   </Modal>;
 }
@@ -166,7 +167,7 @@ export function TurnClock({ duration=TURN_DURATION_MS, deadline, clockOffset = 0
   </div>;
 }
 
-const actionLabels={wave:"ALL RIVALS +4",surge:"SURGE",flip:"FLIP",eclipse:"PLAY AGAIN",shadow:"SHADOW",swap:"SWAP",blast:"BLAST",nova:"NOVA",skip:"SKIP",reverse:"REVERSE",draw2:"+2",wild4:"+4",wild:"WILD COLOR",uno:"UNO!",catch:"UNO CAUGHT",timeout:"TIME UP",start:"GAME ON"};
+const actionLabels={wave:"ALL RIVALS WAVE",surge:"SURGE",flip:"FLIP",eclipse:"PLAY AGAIN",shadow:"SHADOW",swap:"SWAP",blast:"BLAST",nova:"NOVA",skip:"SKIP",reverse:"REVERSE",draw2:"+2",wild4:"+4",wild:"WILD COLOR",uno:"UNO!",catch:"UNO CAUGHT",timeout:"TIME UP",start:"GAME ON"};
 const actionIcons={wave:"⚡",surge:"+3",flip:"↻",eclipse:"☾",shadow:"+3",swap:"⇆",blast:"+5",nova:"+8",skip:"⊘",reverse:"⇄",draw2:"+2",wild4:"+4",wild:"✦",uno:"!",catch:"!",timeout:"⌛",start:"✦"};
 function actionEffect(event,index) {
   if(!event)return null;
@@ -245,10 +246,10 @@ export function GameBoard({ commsRef, rules={}, duration, replayLabel, event, mo
     <main className="board-main">
       {rules.limit>0&&<div className="battle-line">
         <b>{rules.mode==="Chaos"?"⚡ Stack "+(rules.debt||0):"♜ "+(counts.length-rules.out.length)+" / "+counts.length+" alive"}</b>
-        <span>{rules.mode==="Chaos"?"Chain attacks or take the stack":"Empty hand → +4 to all rivals"}</span>
+        <span>{rules.mode==="Chaos"?"Chain attacks or take the stack":"Empty hand → wave to rivals"}</span>
       </div>}
       <div className="rulebar" role="status">{rules.mode||"Classic"} {rules.mode==="Dimension Flip"&&(rules.dark?" · ☾ Shadow":" · ☀ Light")} {rules.limit>0&&" · Out at "+rules.limit}
-      {rules.debt>0&&<strong>{rules.mode==="Chaos"&&!rules.usedCounter?.includes(current)?"Reverse, stack or draw ":"Stack or draw "}{rules.debt}</strong>}{rules.out?.includes(seat)&&" · Eliminated · Watching"}</div>
+      {rules.mode==="Energy Battle"&&<strong> · Energy {(rules.energy||[]).map((n,i)=>names[i]+": "+n).join(" · ")}</strong>}{rules.mode==="King of Colors"&&<strong> · Crown {["red","yellow","green","blue"][Math.floor((rules.turnNumber||0)/3)%4]} · {(rules.crowns||[]).join(" / ")}</strong>}{rules.mode==="Blitz Rush"&&<strong> · Rush {(rules.plays||0)%3}/3</strong>}{rules.debt>0&&<strong>{rules.mode==="Chaos"&&!rules.usedCounter?.includes(current)?"Reverse, stack or draw ":"Stack or draw "}{rules.debt}</strong>}{rules.out?.includes(seat)&&" · Eliminated · Watching"}</div>
       <div className={`turn-banner ${canInteract && !over ? "your-turn" : ""}`}>
         <div><span className="turn-indicator"/><h2>{status}</h2></div>
         {!over && <TurnClock duration={duration} deadline={deadline} clockOffset={clockOffset}/>}

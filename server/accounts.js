@@ -55,7 +55,7 @@ export function install(socket,{canDelete=()=>true,onDeleted=()=>{}}={}){
    }
    if(!h)return fail("Enter a valid private access key.")
    if(req?.action==="export"){
-    const queries={profile:"SELECT handle,games,wins,xp,claimed,streak,coins FROM users WHERE handle=?",friends:"SELECT sender,recipient FROM links WHERE sender=? OR recipient=?",blocks:"SELECT target FROM blocks WHERE owner=?",matches:"SELECT id,mode,won,created FROM match_log WHERE handle=?",inventory:"SELECT item FROM inventory WHERE handle=?",equipped:"SELECT item FROM equipped WHERE handle=?",club:"SELECT club FROM members WHERE handle=?",rewards:"SELECT period FROM rewards WHERE handle=?",preferences:"SELECT body,updated FROM preferences WHERE handle=?",messages:"SELECT sender,recipient,body,created FROM direct_messages WHERE sender=? OR recipient=?",bugReports:"SELECT body,created FROM bug_reports WHERE handle=?"}
+    const queries={profile:"SELECT handle,games,wins,xp,claimed,streak,coins FROM users WHERE handle=?",friends:"SELECT sender,recipient FROM links WHERE sender=? OR recipient=?",blocks:"SELECT target FROM blocks WHERE owner=?",matches:"SELECT id,mode,won,created FROM match_log WHERE handle=?",inventory:"SELECT item FROM inventory WHERE handle=?",equipped:"SELECT item FROM equipped WHERE handle=?",collection:"SELECT kind,item FROM collection_equipped WHERE handle=?",club:"SELECT club FROM members WHERE handle=?",rewards:"SELECT period FROM rewards WHERE handle=?",preferences:"SELECT body,updated FROM preferences WHERE handle=?",messages:"SELECT sender,recipient,body,created FROM direct_messages WHERE sender=? OR recipient=?",bugReports:"SELECT body,created FROM bug_reports WHERE handle=?"}
     const data=Object.fromEntries(Object.entries(queries).map(([k,q])=>[k,db.prepare(q).all(...(q.includes(" OR ")?[h,h]:[h]))]))
     return ack({ok:true,data:{version:1,exportedAt:new Date().toISOString(),...data}})
    }
@@ -64,7 +64,7 @@ export function install(socket,{canDelete=()=>true,onDeleted=()=>{}}={}){
     db.exec("BEGIN IMMEDIATE")
     try{
      db.prepare("DELETE FROM replays WHERE id IN (SELECT id FROM match_log WHERE handle=?)").run(h)
-     for(const [table,col] of [["inventory","handle"],["equipped","handle"],["recovery","handle"],["login_keys","handle"],["google_accounts","handle"],["preferences","handle"],["match_log","handle"],["members","handle"],["rewards","handle"],["bug_reports","handle"]])db.prepare("DELETE FROM "+table+" WHERE "+col+"=?").run(h)
+     for(const [table,col] of [["collection_equipped","handle"],["inventory","handle"],["equipped","handle"],["recovery","handle"],["login_keys","handle"],["google_accounts","handle"],["preferences","handle"],["match_log","handle"],["members","handle"],["rewards","handle"],["bug_reports","handle"]])db.prepare("DELETE FROM "+table+" WHERE "+col+"=?").run(h)
      for(const [table,a,b] of [["links","sender","recipient"],["blocks","owner","target"],["direct_messages","sender","recipient"],["reports","reporter","target"]])db.prepare("DELETE FROM "+table+" WHERE "+a+"=? OR "+b+"=?").run(h,h)
      db.prepare("UPDATE clubs SET owner=(SELECT MIN(handle) FROM members WHERE club=clubs.name) WHERE owner=? AND EXISTS(SELECT 1 FROM members WHERE club=clubs.name)").run(h)
      db.exec("DELETE FROM clubs WHERE NOT EXISTS(SELECT 1 FROM members WHERE club=clubs.name)")

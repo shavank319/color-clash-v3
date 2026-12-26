@@ -1,3 +1,5 @@
+import {itemById,collectionPrice} from "../src/game/collection.js"
+import {teamMode} from "../src/game/modes.js"
 import {replayStore} from "./replays.js"
 import {syncStore} from "./sync.js"
 import {randomUUID} from "node:crypto"
@@ -16,6 +18,7 @@ export function communityStore(db){
  CREATE INDEX IF NOT EXISTS match_handle_time ON match_log(handle,created);
  CREATE TABLE IF NOT EXISTS rewards(handle TEXT,period TEXT,PRIMARY KEY(handle,period));
  CREATE TABLE IF NOT EXISTS equipped(handle TEXT PRIMARY KEY,item TEXT);
+ CREATE TABLE IF NOT EXISTS collection_equipped(handle TEXT,kind TEXT,item TEXT,PRIMARY KEY(handle,kind));
  CREATE TABLE IF NOT EXISTS inventory(handle TEXT,item TEXT,PRIMARY KEY(handle,item));
  CREATE TABLE IF NOT EXISTS recovery(handle TEXT PRIMARY KEY,digest TEXT);
  CREATE TABLE IF NOT EXISTS bug_reports(id TEXT PRIMARY KEY,handle TEXT,body TEXT,created INTEGER);
@@ -32,13 +35,13 @@ export function communityStore(db){
  const recent=new Map(),messages=[],catalog={"Aurora":100,"Carbon":200,"Solar":300,"Nebula":400,"Glacier":500,"Emberwave":600}
  const clean=s=>typeof s==="string"?s.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu," ").trim():""
  const view=h=>{
-  const user=get("SELECT coins FROM users WHERE handle=?",h)
+  const user=get("SELECT coins,xp FROM users WHERE handle=?",h)
   const day=Date.now()-Date.now()%86400000
   const week=day-((new Date(day).getUTCDay()+6)%7)*86400000
   const missions={daily:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,day).n,weekly:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,week).n}
   const month=Date.UTC(new Date(day).getUTCFullYear(),new Date(day).getUTCMonth(),1)
   const season={wins:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,month).n,games:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,month).n,tiers:[{wins:15,coins:200},{wins:30,coins:300},{wins:50,coins:500}]}
-  return {...user,missions,season,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
+  return {...user,collection:Object.fromEntries(all("SELECT kind,item FROM collection_equipped WHERE handle=?",h).map(r=>[r.kind,r.item])),missions,season,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
    badges:all("SELECT period FROM rewards WHERE handle=? ORDER BY period",h).map(r=>r.period.split(":")[0]).filter((v,i,a)=>a.indexOf(v)===i),
    history:all("SELECT id,mode,won,created FROM match_log WHERE handle=? ORDER BY created DESC LIMIT 30",h),
    clubs:all("SELECT c.name,COUNT(m.handle) members,COALESCE(SUM((SELECT COUNT(*) FROM match_log l WHERE l.handle=m.handle AND l.won=1 AND l.created>=?)),0) wins FROM clubs c LEFT JOIN members m ON m.club=c.name GROUP BY c.name ORDER BY wins DESC,c.name LIMIT 30",week),
@@ -53,7 +56,7 @@ export function communityStore(db){
   db.exec("BEGIN IMMEDIATE")
   try{
   for(const [i,p] of room.players.entries())if(p.handle){
-   const won=Number(room.mode==="Team Battle"?i%2===room.game.winner%2:i===room.game.winner)
+   const won=Number(teamMode(room.mode)?i%2===room.game.winner%2:i===room.game.winner)
    const inserted=run("INSERT OR IGNORE INTO match_log VALUES(?,?,?,?,?)",room.matchId,p.handle,room.mode,won,now).changes
    if(inserted)run("UPDATE users SET games=games+1,wins=wins+?,xp=xp+?,coins=coins+? WHERE handle=?",won,won?60:15,won?30:10,p.handle)
    if(inserted){
@@ -115,6 +118,19 @@ export function communityStore(db){
      const club=members(h)
      run("DELETE FROM members WHERE handle=?",h)
      if(club&&!get("SELECT handle FROM members WHERE club=?",club))run("DELETE FROM clubs WHERE name=?",club)
+    }
+    if(action==="collectionBuy"||action==="collectionEquip"){
+     const item=itemById(req.item);if(!item)return fail("Unknown collection item.")
+     const owned=()=>get("SELECT 1 FROM inventory WHERE handle=? AND item=?",h,item.id)
+     if(action==="collectionBuy"){
+      db.exec("BEGIN IMMEDIATE");try{
+       if(owned())throw Error("Already owned.");
+       const price=collectionPrice(item);
+       if(get("SELECT xp FROM users WHERE handle=?",h).xp<200*(item.level-1))throw Error("Level too low.");
+       if(!run("UPDATE users SET coins=coins-? WHERE handle=? AND coins>=?",price,h,price).changes)throw Error("Insufficient coins.");
+       run("INSERT INTO inventory VALUES(?,?)",h,item.id);db.exec("COMMIT")
+      }catch(e){db.exec("ROLLBACK");return fail(e.message)}
+     }else{if(!owned())return fail("Own the cosmetic first.");run("INSERT OR REPLACE INTO collection_equipped VALUES(?,?,?)",h,item.kind,item.id)}
     }
     if(action==="equip"){const item=clean(req.item);if(!get("SELECT 1 FROM inventory WHERE handle=? AND item=?",h,item))return fail("Own the cosmetic first.");run("INSERT OR REPLACE INTO equipped VALUES(?,?)",h,item)}
     if(action==="buy"){

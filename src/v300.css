@@ -1,0 +1,30 @@
+/* V300 responsive visual polish and original geometric cosmetic patterns */
+:root{--surface:#151c30;--surface-raised:#202b43;--line:#a9c4ff20;--accent:#c6ff70}
+body{background:radial-gradient(ellipse at 15% 0%,#294c702e,transparent 44%),radial-gradient(ellipse at 90% 30%,#76398920,transparent 40%),var(--bg)}
+.app-header{background:linear-gradient(110deg,#18263c80,#19263c15);border-radius:0 0 22px 22px;padding-inline:16px}
+.hero{background:radial-gradient(ellipse at 78% 40%,#6c479477,transparent 60%),linear-gradient(132deg,#152f47,#242c46 48%,#132b32);border-color:#a7c8ff30;box-shadow:0 18px 48px #0004}
+.hero h1{font-weight:950;text-shadow:0 3px 24px #02061770}
+.panel{background:linear-gradient(140deg,var(--surface-raised),var(--surface) 55%);border-color:var(--line)}
+.variants button{transition:transform .16s,border-color .16s,background .16s}
+.variants button:hover{transform:translateY(-2px);border-color:#c6ff7077}
+.variants button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--accent),0 6px 24px #89d7351e}
+.collect-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;margin:12px 0;max-height:360px;overflow:auto}
+.collect-item{display:grid;gap:4px;text-align:left;background:#131d2f;color:var(--text);border:1px solid #ffffff25;padding:8px;border-radius:12px;min-width:0;cursor:pointer}
+.collect-item[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.collect-item:disabled{opacity:.48;cursor:default}.collect-item b{font-size:.74rem}.collect-item small{font-size:.65rem;color:var(--muted)}
+.collect-swatch{min-height:48px;border-radius:7px;background:repeating-linear-gradient(var(--collect-angle),transparent 0 8px,#ffffff22 8px 10px),radial-gradient(circle at 30% 30%,hsl(var(--collect-hue) 80% 67%),hsl(var(--collect-hue) 67% 20%));display:grid;place-items:center;font-weight:800}
+:root[data-collect-back] .cc-back{background:repeating-linear-gradient(var(--back-angle),transparent 0 9px,#ffffff23 9px 12px),radial-gradient(circle at 30% 20%,hsl(var(--back-hue) 80% 57%),hsl(var(--back-hue) 65% 17%))!important}
+:root[data-collect-table] .table,:root[data-collect-table] .game-grid{background:radial-gradient(ellipse at center,hsl(var(--table-hue) 46% 24%),hsl(var(--table-hue) 40% 9%))!important}
+:root[data-collect-avatar] .profile-avatar{background:linear-gradient(var(--avatar-angle),hsl(var(--avatar-hue) 80% 70%),hsl(var(--avatar-hue) 70% 36%));color:white}
+:root[data-collect-frame] .profile-avatar{outline:2px solid hsl(var(--frame-hue) 85% 66%);box-shadow:0 0 12px hsl(var(--frame-hue) 90% 50% / .7)}
+:root[data-collect-background] body{background:radial-gradient(ellipse at 25% 20%,hsl(var(--background-hue) 45% 22%),transparent 60%),var(--bg)}
+:root[data-collect-effect] .action-burst{filter:drop-shadow(0 0 12px hsl(var(--effect-hue) 90% 65%))}
+:root[data-collect-victory] .victory-panel{border-color:hsl(var(--victory-hue) 90% 70%);background:radial-gradient(ellipse,hsl(var(--victory-hue) 54% 24%),var(--surface))}
+@media(max-width:600px){.app-header{padding-inline:8px;gap:8px}.collect-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.variants button{min-height:54px}.hero{padding:18px}.panel{padding:14px}.btn{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.variants button{transition:none}.variants button:hover{transform:none}}
+:root[data-quality=low] .hero,:root[data-quality=low] .panel{box-shadow:none}
+@keyframes collection-glow{0%,100%{outline-offset:1px;filter:saturate(1)}50%{outline-offset:4px;filter:saturate(1.35)}}
+@keyframes collection-drift{from{background-position:0 0}to{background-position:100% 100%}}
+:root[data-motion=on][data-collect-frame] .profile-avatar{animation:collection-glow 3s ease-in-out infinite}
+:root[data-motion=on][data-collect-background][data-quality=high] body{background-size:140% 140%;animation:collection-drift 14s ease-in-out infinite alternate}
+@media(prefers-reduced-motion:reduce){:root[data-collect-frame] .profile-avatar,:root[data-collect-background] body{animation:none!important}}

@@ -8,6 +8,7 @@ import {newCup,finishRound} from "./cup.js"
 import {googleAuth} from "./google.js"
 import {communityStore} from "./community.js"
 import {install,db,social,identify} from "./accounts.js"
+import {emotes} from "../src/game/collection.js"
 import {modes,visibleBacks,modeClock,teamMode} from "../src/game/modes.js"
 import {takeAiTurn} from "../src/game/ai.js"
 import QRCode from "./qr/index.js"
@@ -219,7 +220,7 @@ function withNames(text, room) {
 function sharedGameView(room) {
   const game = room.game;
   return {
-    recovering:!!room.recovering,customRules:game.rules,usedCounter:game.usedCounter,mode:game.mode,dark:game.dark,debt:game.debt,limit:game.limit,out:game.out,
+    recovering:!!room.recovering,customRules:game.rules,usedCounter:game.usedCounter,mode:game.mode,energy:game.energy,crowns:game.crowns,plays:game.plays,waves:game.waves,dark:game.dark,debt:game.debt,limit:game.limit,out:game.out,
     avatars:room.players.map(p=>p.avatar),names: room.players.map((p,i) => teamMode(room.mode)?(i%2?"B · ":"A · ")+p.name:p.name),
     matchId:room.matchId, ranked:!!room.ranked,
     handCounts: game.hands.map((h) => h.length),
@@ -424,7 +425,7 @@ io.on("connection", (socket) => {
   socket.on("publicRooms",(_,ack)=>{
     const open=[],watching=[]
     for(const r of rooms.values()){
-      if(r.listed&&!r.lock&&!r.recovering&&!r.game&&r.players.length<10&&open.length<20)open.push({code:r.code,mode:r.mode,count:r.players.length,cup:r.cup?.target||0})
+      if(r.listed&&!r.lock&&!r.recovering&&!r.game&&r.players.length<(teamMode(r.mode)?6:MAX_PLAYERS)&&open.length<20)open.push({code:r.code,mode:r.mode,count:r.players.length,cup:r.cup?.target||0})
       if(r.listed&&!r.lock&&!r.recovering&&r.game&&!r.cup&&watching.length<20)watching.push({code:r.code,mode:r.mode,count:r.players.length})
       if(open.length>=20&&watching.length>=20)break
     }
@@ -487,7 +488,7 @@ io.on("connection", (socket) => {
   });
   socket.on("react",(emoji,ack)=>{
     const room=currentRoom(socket),p=room?.players.find(x=>x.id===socket.id);
-    if(!p||!["👏","🔥","😂","😮","💚","Good game!","Nice move!","One more?","⚡","🤝","🎯","Well played!"].includes(emoji)||Date.now()-(p.lastReaction||0)<1200)return reply(ack,{ok:false,error:"Please wait before reacting."});
+    if(!p||!["👏","🔥","😂","😮","💚","Good game!","Nice move!","One more?","⚡","🤝","🎯","Well played!",...emotes].includes(emoji)||Date.now()-(p.lastReaction||0)<1200)return reply(ack,{ok:false,error:"Please wait before reacting."});
     p.lastReaction=Date.now();io.to(room.code).emit("reaction",{name:p.name,emoji});reply(ack,{ok:true});
   });
   socket.on("vote",(_,ack)=>{
@@ -527,7 +528,7 @@ io.on("connection", (socket) => {
     const room = {
       code,lock,recover:data?.recover!==false,mode:deckOf(data),rules:normalizeRules(data?.rules,deckOf(data)),cup,listed:!lock&&data?.listed===true&&(!cup||data?.publicCup===true),
       size:deckOf(data)==="Hardcore"?9:[5,7,9].includes(data?.size)?data.size:7,
-      seconds:deckOf(data)==="Speed Clash"?5:[0,5,10,15,20,30,60].includes(data?.seconds)?data.seconds:15,
+      seconds:modeClock(deckOf(data))!==15?modeClock(deckOf(data)):[0,5,10,15,20,30,60].includes(data?.seconds)?data.seconds:15,
       hostId: socket.id,
       players: [seatPlayer(socket,data?.name)],
       game: null,
@@ -568,7 +569,7 @@ io.on("connection", (socket) => {
     }
     if(room.cup&&room.game)return reply(ack,{ok:false,error:"This cup has started."});
     if(socket.data.handle&&room.players.some(p=>p.handle===socket.data.handle))return reply(ack,{ok:false,error:"This account already has a seat."});
-    if (room.players.length >= MAX_PLAYERS) {
+    if (room.players.length >= (teamMode(room.mode)?6:MAX_PLAYERS)) {
       return reply(ack, { ok: false, error: "That room is full." });
     }
 
@@ -610,7 +611,7 @@ io.on("connection", (socket) => {
       return reply(ack, { ok: false, error: "A game is already in progress." });
     }
 
-    if(teamMode(room.mode)&&![4,6].includes(room.players.length))return reply(ack,{ok:false,error:"Team Battle needs 4 or 6 players."});
+    if(teamMode(room.mode)&&![4,6].includes(room.players.length))return reply(ack,{ok:false,error:"Team modes need 4 or 6 players."});
     if(room.recovering||room.quick||room.players.some(p=>p.away||p.ready===false)||room.game)return reply(ack,{ok:false,error:"Wait for all players or vote for a rematch."});
     reply(ack,{ok:true});begin(room);
   });

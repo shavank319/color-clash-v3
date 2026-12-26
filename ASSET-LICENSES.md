@@ -1,0 +1,3 @@
+# Assets and license notes
+V300 additions are original code-based geometric patterns and CSS effects; no third-party artwork/audio was downloaded for them. Existing user-provided Color Clash artwork, music and effects were retained from the V200.1 archive. Their upstream provenance is not independently certified; verify your right to publish them before distribution.
+The QR encoder under server/qr is vendored with upstream notices; retain those notices. npm dependencies retain their upstream respective licenses; package-lock.json identifies the exact versions. Unicode emoji appearance comes from the user's system font, not copied image files.

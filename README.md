@@ -1,14 +1,21 @@
-# Color Clash V200.1 — performance patch
+# Color Clash V300 — development candidate
 A combined V101–V200 development cycle based on V100. Ten original Color Clash game modes, accounts, 15-second default timer, room creation and joins, Dimension Flip outward faces and unlimited hand size, chat and opt-in voice preserved.
+
+## What's changed in V300
+- 19 selectable modes (nine new original variants and the existing Battle Royale upgraded); Classic still defaults to 15 seconds.
+- Five AI levels and eight named personalities, with opponent scoring based on public information.
+- Responsive design polish and a 240-entry procedural cosmetic catalog. Local progression and account-owned purchases are separate.
+- Account collection ownership/equipping checks, new reactions and nine competitive rank tiers.
+- Read PROGRESS-V300.md, CHANGELOG-V300.md, TEST-REPORT-V300.md and LIMITATIONS-V300.md before considering deployment.
 
 ## Local setup
 Extract the whole ZIP to a new folder. Install Node.js 24 or 26. Double-click Start-Color-Clash.cmd on Windows. It installs dev dependencies, builds and selects an unused local port from 3012–3031. Open the URL printed in the terminal. It does not kill your existing server.
 On other platforms: run npm ci --include=dev, npm run build, npm run local. Use the printed port. To start the deployable server, use npm start.
 
-## V200.1 performance improvements
+## Retained V200.1 performance improvements
 - WebSocket-first with polling fallback, asynchronous rate-limited password hashing, one shared public view per turn, batched secure shuffle and less repeated hand calculation; durable checkpoints remain immediate. See PERFORMANCE.md and FEATURE-INVENTORY.md.
 
-## New features
+## Retained V200.1 features
 - Pulse Arena, adaptive AI, nine-stage solo campaign and interactive tutorial.
 - Custom rules (Classic stack, starting cards, timer, draw count, catch penalty) and optional continuation with bots in casual online rooms.
 - Authenticated ranked 2v2 and separate team leaderboard.
@@ -23,6 +30,6 @@ On other platforms: run npm ci --include=dev, npm run build, npm run local. Use 
 - Account export and confirmed deletion, push-to-talk and per-player volume, color symbols, data saver, free seasonal reward tiers, new earned skins, Elo placements and help/bug reporting.
 
 ## Verification and deployment
-Read FEATURES.md and TEST_RESULTS.txt before deployment. Existing earlier roadmap coverage in FEATURES-V21-V60.md and FEATURES-V61-V100.md. Read DEPLOY.md for the existing Render service. This archive does not deploy the live service. Review the V200 draft pull request and test on a staging checkout before merging.
+Read FEATURES.md and TEST_RESULTS.txt before deployment. Existing earlier roadmap coverage in FEATURES-V21-V60.md and FEATURES-V61-V100.md. Read DEPLOY.md for the existing Render service. This archive does not deploy the live service. Review the V300 draft pull request and test on a staging checkout before merging.
 
 The QR encoder in server/qr is vendored from qrcode-terminal with notices. Existing original music retained. No paid random rewards or real-money purchases.

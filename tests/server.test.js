@@ -16,7 +16,7 @@ function ask(client,event,data={}) {
 }
 
 test("two-client online match: create, join, host-only start, private hands, valid turns, disconnect", {timeout:190000}, async (t) => {
-  const child = spawn(process.execPath,["server/index.js"], { env: {...process.env, PORT:"0"}, stdio:["ignore","pipe","pipe"] });
+  const child = spawn(process.execPath,["server/index.js"], { env: {...process.env, PORT:"0",ACCOUNT_DB:":memory:",SCORE_FILE:"",ROOM_RECOVERY_KEY:"",OPEN_GAME:"0"}, stdio:["ignore","pipe","pipe"] });
   const clients=[];
   t.after(() => { for(const c of clients) c.disconnect(); child.kill(); });
   const port = await new Promise((resolve,reject) => {

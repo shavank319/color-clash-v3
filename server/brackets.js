@@ -1,3 +1,4 @@
+import {modes,teamMode} from "../src/game/modes.js"
 import {randomBytes} from 'node:crypto'
 // 4–32 registered players, single elimination. No prizes with monetary value.
 // Brackets expire in memory; matches remain authoritative on the game server.
@@ -27,7 +28,7 @@ export function bracketManager(io,{available,launch,now=Date.now}){
     const raw=Number(data.starts),starts=Number.isFinite(raw)?Math.max(now(),raw):now()
     if(starts>now()+7*86400000)return fail('Choose a time in the next seven days.')
     let code;do{code=randomBytes(3).toString('hex').toUpperCase()}while(events.has(code))
-    const b={code,owner:h,mode:['Classic','Dimension Flip','Chaos','Survival','Pulse Arena','Mystery Cards','Speed Clash','Hardcore','Battle Royale'].includes(data.mode)?data.mode:'Classic',starts,capacity:[4,8,16,32].includes(Number(data.capacity))?Number(data.capacity):4,expires:starts+86400000,entrants:[h],matches:[],champion:null}
+    const b={code,owner:h,mode:modes.includes(data.mode)&&!teamMode(data.mode)?data.mode:'Classic',starts,capacity:[4,8,16,32].includes(Number(data.capacity))?Number(data.capacity):4,expires:starts+86400000,entrants:[h],matches:[],champion:null}
     events.set(code,b);return ack({ok:true,event:view(b)})
    }
    const b=events.get(typeof data?.code==='string'?data.code.toUpperCase():'')

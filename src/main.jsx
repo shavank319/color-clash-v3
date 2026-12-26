@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import "./arena.css";
+import "./v300.css";
 
 // Keep the browser install event even on slow connections before the UI loads.
 window.addEventListener("beforeinstallprompt",event=>{

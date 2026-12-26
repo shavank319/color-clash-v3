@@ -1,3 +1,4 @@
+import {itemById} from "../game/collection"
 import {profile} from "../game/profile";
 import {useState,useEffect} from "react";
 import Button from "./Button";
@@ -18,6 +19,8 @@ function Replay({moves}){
 }
 export default function Profile({name}){
  const p=profile(name)
+ let equipped={}
+ try{equipped=JSON.parse(localStorage.getItem("ccPreferences")||"{}").collection||{}}catch{}
  const [avatar,pick]=useState(()=>localStorage.getItem("ccAvatar"))
  const [replay,show]=useState(null)
  const [today]=useState(()=>new Date().toISOString().slice(0,10))
@@ -32,7 +35,7 @@ export default function Profile({name}){
  <small>Monthly season · {p.month===today.slice(0,7)?p.monthWins:0} / 10 wins for a champion frame and 100 XP. Resets in UTC.</small>
  <strong>Daily matches · {p.day===today?Math.min(p.dailyGames||0,3):0} / 3 · +30 XP</strong>
  <strong>Weekly wins · {Math.min(p.weekWins||0,5)} / 5 · +100 XP</strong>
- <h3>Titles</h3><p>{p.wins>=25?"Arena Champion":p.best>=3?"Rising Star":p.games>=10?"Veteran":"Challenger"}</p>
+ <h3>Titles</h3>{itemById(equipped.badge)&&<span className="earned">✦ {itemById(equipped.badge).name}</span>}<p>{itemById(equipped.title)?.name&&<strong>{itemById(equipped.title).name} · </strong>}{p.wins>=25?"Arena Champion":p.best>=3?"Rising Star":p.games>=10?"Veteran":"Challenger"}</p>
  <h3>Recent games</h3>
  {p.history.map(h=><div key={h.id}><div className="score-row"><b>{h.mode}</b>{h.win?"Win":"Loss"}<span>+{h.gain} XP</span></div>
  {h.moves?.length>0&&<><Button variant="ghost" onClick={()=>show(replay===h.id?null:h.id)}>{replay===h.id?"Close":"Replay"}</Button>{replay===h.id&&<Replay moves={h.moves}/>}</>}</div>)}

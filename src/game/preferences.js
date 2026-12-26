@@ -1,3 +1,4 @@
+import {itemById} from "./collection";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSoundEngine } from "./audio.js";
 
@@ -24,6 +25,11 @@ export function usePreferences() {
     document.documentElement.dataset.gold=prefs.gold?"on":"off";
     document.documentElement.dataset.skin=prefs.skin||"classic";
     document.documentElement.dataset.theme = prefs.theme;
+    for(const kind of ["back","table","frame","avatar","background","effect","victory","badge","emote","title"]){
+      const item=itemById(prefs.collection?.[kind]);const root=document.documentElement;
+      if(item?.kind===kind){root.dataset["collect"+kind[0].toUpperCase()+kind.slice(1)]=item.id;root.style.setProperty("--"+kind+"-hue",item.hue);root.style.setProperty("--"+kind+"-angle",(25+36*item.pattern)+"deg")}
+      else {delete root.dataset["collect"+kind[0].toUpperCase()+kind.slice(1)];root.style.removeProperty("--"+kind+"-hue");root.style.removeProperty("--"+kind+"-angle")}
+    }
     document.documentElement.dataset.motion = prefs.motion&&!prefs.dataSaver ? "on" : "off";
     try { localStorage.setItem("ccPreferences", JSON.stringify(prefs)); } catch { /* storage disabled */ }
   }, [prefs]);

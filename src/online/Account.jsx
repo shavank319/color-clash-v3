@@ -1,7 +1,7 @@
 import {useState,useEffect} from "react"
 import {socket} from "./socket"
 import Button from "../components/Button"
-export function tier(r){return ["Bronze","Silver","Gold","Platinum","Diamond","Master","Grandmaster"][Math.min(6,Math.floor(r/500))]}
+export function tier(r){return ["Bronze","Silver","Gold","Platinum","Diamond","Master","Grandmaster","Champion","Legend"][Math.max(0,Math.min(8,Math.floor(r/500)))]}
 export default function Account({connected,setName,prefs,setPrefs}){
 
  const [google,setGoogle]=useState(false)

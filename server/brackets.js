@@ -1,12 +1,15 @@
+import {durableState} from "./durable-state.js"
 import {modes,teamMode} from "../src/game/modes.js"
 import {randomBytes} from 'node:crypto'
 // 4–32 registered players, single elimination. No prizes with monetary value.
-// Brackets expire in memory; matches remain authoritative on the game server.
-export function bracketManager(io,{available,launch,now=Date.now}){
- const events=new Map()
- const prune=()=>{for(const [code,b] of events)if(now()>b.expires)events.delete(code)}
+// Persist bracket metadata; unfinished matches are replayed after a restart.
+export function bracketManager(io,{available,launch,db,now=Date.now}){
+ const store=durableState(db,"brackets"),events=new Map(store.load()||[])
+ for(const b of events.values())for(const m of b.matches)if(!m.winner)m.started=false
+ const persist=()=>store.save([...events])
+ const prune=()=>{let changed=false;for(const [code,b] of events)if(now()>b.expires){events.delete(code);changed=true}if(changed)persist()}
  const view=b=>({code:b.code,owner:b.owner,mode:b.mode,starts:b.starts,capacity:b.capacity,entrants:b.entrants.slice(),matches:b.matches.map(({players,winner,started,round})=>({players,winner,started,round})),champion:b.champion})
- const notify=b=>{for(const s of io.sockets.sockets.values())if(b.entrants.includes(s.data.handle))s.emit('bracketUpdate',view(b))}
+ const notify=b=>{persist();for(const s of io.sockets.sockets.values())if(b.entrants.includes(s.data.handle))s.emit('bracketUpdate',view(b))}
  function finish(info,winner){
   const b=events.get(info?.code),m=b?.matches[info?.index]
   if(!m||m.winner||!m.started||!m.players.includes(winner))return
@@ -29,7 +32,7 @@ export function bracketManager(io,{available,launch,now=Date.now}){
     if(starts>now()+7*86400000)return fail('Choose a time in the next seven days.')
     let code;do{code=randomBytes(3).toString('hex').toUpperCase()}while(events.has(code))
     const b={code,owner:h,mode:modes.includes(data.mode)&&!teamMode(data.mode)?data.mode:'Classic',starts,capacity:[4,8,16,32].includes(Number(data.capacity))?Number(data.capacity):4,expires:starts+86400000,entrants:[h],matches:[],champion:null}
-    events.set(code,b);return ack({ok:true,event:view(b)})
+    events.set(code,b);persist();return ack({ok:true,event:view(b)})
    }
    const b=events.get(typeof data?.code==='string'?data.code.toUpperCase():'')
    if(!b)return fail('Competition not found or expired.')
@@ -58,10 +61,12 @@ export function bracketManager(io,{available,launch,now=Date.now}){
    }
    if(action==='cancel'){
     if(h!==b.owner||b.matches.some(m=>m.started&&!m.winner))return fail('Only host can cancel while no match is ongoing.')
-    events.delete(b.code);return ack({ok:true,event:null})
+    events.delete(b.code);persist();return ack({ok:true,event:null})
    }
+   if(!["start","play","status"].includes(action))return fail("Unknown tournament action.")
    notify(b);ack({ok:true,event:view(b)})
   })
  }
- return {install,finish}
+ function remove(h){for(const [code,b] of events)if(b.entrants.includes(h))events.delete(code);persist()}
+ return {install,finish,remove}
 }

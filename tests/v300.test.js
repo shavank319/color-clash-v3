@@ -6,7 +6,7 @@ import {DIFFICULTIES,PERSONALITIES,takeAiTurn} from '../src/game/ai.js'
 import {items,collections,localUnlocked} from '../src/game/collection.js'
 const card=(id,color,value)=>({id,color,value:String(value),type:'number'})
 function scenario(mode,value=2,topValue=2,topColor='red',color='red'){
- return {...createGame(4,7,mode),currentPlayer:0,currentColor:topColor,direction:1,winner:null,turnNumber:0,hands:[[card(1000,color,value),card(1001,'blue',9)],[card(1002,'green',1)],[card(1003,'blue',5)],[card(1004,'yellow',6)]],discardPile:[card(1005,topColor,topValue)]}
+ return {...createGame(4,7,mode),currentPlayer:0,currentColor:topColor,direction:1,winner:null,turnNumber:0,debt:0,out:[],usedCounter:[],hands:[[card(1000,color,value),card(1001,'blue',9)],[card(1002,'green',1)],[card(1003,'blue',5)],[card(1004,'yellow',6)]],discardPile:[card(1005,topColor,topValue)]}
 }
 test('V300 has 19 distinct modes, 15 second default, one Battle Royale',()=>{
  assert.equal(modes.length,19);assert.equal(new Set(modes).size,19);assert.equal(modeClock('Classic'),15);assert.equal(modeClock('Blitz Rush'),8)

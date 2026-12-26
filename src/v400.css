@@ -16,3 +16,12 @@
 :root[data-quality=low] .collect-swatch .art-shape,:root[data-quality=low] .hero-cards{animation:none!important;filter:none}
 @media(max-width:600px){.variants{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.variants button{padding:10px 8px;grid-template-columns:26px 1fr;min-height:64px}.variants strong{font-size:.88rem}.variants small{font-size:.72rem}.party-person{flex-wrap:wrap}.hub-panel button,.party-panel button{min-height:44px}.mode-practice .tutorial-cards{scroll-snap-type:x proximity}.mode-practice .tutorial-cards button{scroll-snap-align:start}}
 @media(prefers-reduced-motion:reduce){.hero-cards,.collect-swatch .art-shape{animation:none!important}}
+
+/* Final party and practice panels; long messages never stretch mobile widths. */
+.party-panel .chat-log{max-height:190px;overflow:auto;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:12px;padding:8px;min-width:0;background:#0c1522;}
+.party-panel .chat-log p{margin:5px 0;font-size:.9rem;}
+.party-panel .field-row input{min-width:0;flex:1;}
+.practice-metrics{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;justify-content:center}
+.practice-metrics span{border:1px solid var(--line);border-radius:12px;padding:5px 9px;font-size:.8rem;}
+.party-panel button:focus-visible,.mode-practice button:focus-visible,.event-panel input:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+@media(max-width:480px){.party-panel .two-buttons{display:grid;grid-template-columns:1fr}.party-panel .field-row{flex-wrap:wrap}.event-panel input{max-width:100%;min-width:0;}}

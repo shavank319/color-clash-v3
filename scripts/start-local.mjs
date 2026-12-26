@@ -12,7 +12,7 @@ async function available(port){
 let port=3012
 while(port<3032&&!await available(port))port++
 if(port===3032)throw Error('Local ports 3012–3031 are busy.')
-console.log('Color Clash V400 — http://localhost:'+port)
+console.log('Color Clash Final — http://localhost:'+port)
 const child=spawn(process.execPath,['server/index.js'],{stdio:'inherit',env:{...process.env,PORT:String(port),LOCAL_ONLY:'1',CLIENT_ORIGIN:'http://localhost:'+port+',http://127.0.0.1:'+port,SCORE_FILE:process.env.SCORE_FILE||'scores.json',OPEN_GAME:'1'}})
 process.once('SIGINT',()=>child.kill())
 const [code]=await once(child,'exit')

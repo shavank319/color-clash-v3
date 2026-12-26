@@ -13,9 +13,9 @@ for(const name of ["mix","fx"]){
  if(old===js.length)throw Error('Audio path not found '+name)
 }
 const css=items.filter(x=>x.fileName.endsWith(".css")).map(x=>x.source).join("\n")
-const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Color Clash V400 Offline</title><style>${css}</style><body><div id="root"></div><script type="module">${js.replaceAll('</script','<\\/script')}</script></body></html>`
+const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Color Clash Final Offline</title><style>${css}</style><body><div id="root"></div><script type="module">${js.replaceAll('</script','<\\/script')}</script></body></html>`
 
-writeFileSync("Color-Clash-V400-Offline.html",html)
+writeFileSync("Color-Clash-Final-Offline.html",html)
 for(const deck of ["Dimension Flip","Chaos","Survival"]){
-  writeFileSync(deck.replace(" ","-")+"-V400.html",html.replace("<body>",'<body data-deck="'+deck+'">'))
+  writeFileSync(deck.replace(" ","-")+"-Final.html",html.replace("<body>",'<body data-deck="'+deck+'">'))
 }

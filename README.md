@@ -1,5 +1,13 @@
-# Color Clash V400 — development candidate
-A combined V101–V200 development cycle based on V100. Ten original Color Clash game modes, accounts, 15-second default timer, room creation and joins, Dimension Flip outward faces and unlimited hand size, chat and opt-in voice preserved.
+# Color Clash Final — development candidate (400.1.0)
+Final integration cycle based on verified V400. Nineteen original Color Clash game modes, accounts, 15-second default timer, room creation and joins, Dimension Flip outward faces and unlimited hand size, chat and opt-in voice preserved.
+
+## Final completion changes
+- SQLite-backed party membership, invitations and bounded party chat, rival-party and rival-clan team matchmaking.
+- Durable single-elimination brackets; an interrupted bracket match restarts as a rematch (not an exact game recovery).
+- Administrator-scheduled event windows, event history and authoritative reward claims.
+- Guided, actual engine exercises for all 19 modes, and distinct original procedural loops generated only when music is enabled.
+- Periodic private-message cleanup and minor mobile layout/focus improvements.
+- Read FINAL-AUDIT.md and reports/final before considering deployment. This is a development candidate, not a certification of every roadmap feature.
 
 ## What changed in V400
 - Parties, UTC event missions, club roles, friends leaderboard, mode practice and three original tracks. See CHANGELOG-V400.md, PROGRESS-V400.md and TEST-REPORT-V400.md.

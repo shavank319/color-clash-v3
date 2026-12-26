@@ -45,7 +45,7 @@ export function communityStore(db){
   const month=Date.UTC(new Date(day).getUTCFullYear(),new Date(day).getUTCMonth(),1)
   const season={wins:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,month).n,games:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,month).n,tiers:[{wins:15,coins:200},{wins:30,coins:300},{wins:50,coins:500}]}
   const club=members(h),clubOwner=club?get("SELECT owner FROM clubs WHERE name=?",club)?.owner:null
-  return {...user,event:events.view(h),clubOwner,clubRoster:club?all("SELECT m.handle,COALESCE(r.role,'member') role FROM members m LEFT JOIN club_roles r ON r.handle=m.handle WHERE m.club=? ORDER BY m.handle",club).map(m=>({...m,role:m.handle===clubOwner?"leader":m.role})):[],friendsRanking:all("SELECT u.handle,u.wins,u.xp FROM users u JOIN links l ON l.recipient=u.handle JOIN links r ON r.sender=u.handle AND r.recipient=l.sender WHERE l.sender=? ORDER BY u.wins DESC,u.xp DESC LIMIT 30",h).filter(u=>!blocked(h,u.handle)),collection:Object.fromEntries(all("SELECT kind,item FROM collection_equipped WHERE handle=?",h).map(r=>[r.kind,r.item])),missions,season,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
+  return {...user,isAdmin:!!process.env.ADMIN_HANDLES?.split(",").includes(h),event:events.view(h),clubOwner,clubRoster:club?all("SELECT m.handle,COALESCE(r.role,'member') role FROM members m LEFT JOIN club_roles r ON r.handle=m.handle WHERE m.club=? ORDER BY m.handle",club).map(m=>({...m,role:m.handle===clubOwner?"leader":m.role})):[],friendsRanking:all("SELECT u.handle,u.wins,u.xp FROM users u JOIN links l ON l.recipient=u.handle JOIN links r ON r.sender=u.handle AND r.recipient=l.sender WHERE l.sender=? ORDER BY u.wins DESC,u.xp DESC LIMIT 30",h).filter(u=>!blocked(h,u.handle)),collection:Object.fromEntries(all("SELECT kind,item FROM collection_equipped WHERE handle=?",h).map(r=>[r.kind,r.item])),missions,season,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
    badges:all("SELECT period FROM rewards WHERE handle=? ORDER BY period",h).map(r=>r.period.split(":")[0]).filter((v,i,a)=>a.indexOf(v)===i),
    history:all("SELECT id,mode,won,created FROM match_log WHERE handle=? ORDER BY created DESC LIMIT 30",h),
    clubs:all("SELECT c.name,COUNT(m.handle) members,COALESCE(SUM((SELECT COUNT(*) FROM match_log l WHERE l.handle=m.handle AND l.won=1 AND l.created>=?)),0) wins FROM clubs c LEFT JOIN members m ON m.club=c.name GROUP BY c.name ORDER BY wins DESC,c.name LIMIT 30",week),
@@ -81,6 +81,10 @@ export function communityStore(db){
    if(!h||banned(h))return fail("Sign in with an active account.")
    const target=clean(req?.target).toLowerCase(),action=req?.action
    try{
+    if(action==="eventSchedule"){
+     if(!process.env.ADMIN_HANDLES?.split(",").includes(h))return fail("Administrator access required.")
+     const result=events.schedule(req);if(!result.ok)return fail(result.error)
+    }
     if(action==="eventClaim"||action==="clubClaim"){const result=events.claim(h,action==="clubClaim"?"club":"event");if(!result.ok)return fail(result.error)}
     if(action==="clubRole"){const club=members(h);if(!club||get("SELECT owner FROM clubs WHERE name=?",club)?.owner!==h||target===h||members(target)!==club||!["officer","member"].includes(req.role))return fail("Only a club leader can change roles.");run("INSERT OR REPLACE INTO club_roles VALUES(?,?)",target,req.role)}
     if(action==="clubKick"){const club=members(h),owner=club&&get("SELECT owner FROM clubs WHERE name=?",club)?.owner;if(!club||members(target)!==club||target===owner||target===h||!(owner===h||(get("SELECT role FROM club_roles WHERE handle=?",h)?.role==="officer"&&get("SELECT role FROM club_roles WHERE handle=?",target)?.role!=="officer")))return fail("Insufficient role.");run("DELETE FROM club_roles WHERE handle=?",target);run("DELETE FROM members WHERE handle=?",target)}
@@ -177,5 +181,7 @@ export function communityStore(db){
    }catch{fail("Community request failed. Try again.")}
   })
  }
- return {install,record,blocked,banned}
+ function cleanup(now=Date.now()){run("DELETE FROM direct_messages WHERE created<?",now-30*86400000);for(const [h,t] of recent)if(now-t>86400000)recent.delete(h)}
+ cleanup()
+ return {install,record,blocked,banned,cleanup}
 }

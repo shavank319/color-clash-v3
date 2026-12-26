@@ -1,5 +1,6 @@
 import {itemById} from "./collection";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {modeMusicWave} from "./modeMusic.js";
 import { createSoundEngine } from "./audio.js";
 
 function playClip(pool,clip,volume){
@@ -49,12 +50,14 @@ export function useGameAudio(prefs,mode,dark) {
   },[])
   useEffect(()=>{
     if(!prefs.music||prefs.dataSaver)return;
-    const a=new Audio("/mix"+track+".mp3");
+    const wave=modeMusicWave(mode,dark);
+    const generated=wave?URL.createObjectURL(new Blob([wave],{type:"audio/wav"})):null;
+    const a=new Audio(generated||"/mix"+track+".mp3");
     player.current=a;a.loop=true;a.volume=live.current.musicVolume;
     const resume=()=>{if(document.hidden)a.pause();else if(a.paused)a.play().catch(()=>{})};
     resume();document.addEventListener("visibilitychange",resume);window.addEventListener("pointerdown",resume);
-    return ()=>{a.pause();player.current=null;document.removeEventListener("visibilitychange",resume);window.removeEventListener("pointerdown",resume)};
-  },[track,prefs.music,prefs.dataSaver]);
+    return ()=>{a.pause();if(generated){a.removeAttribute("src");URL.revokeObjectURL(generated)}player.current=null;document.removeEventListener("visibilitychange",resume);window.removeEventListener("pointerdown",resume)};
+  },[track,mode,dark,prefs.music,prefs.dataSaver]);
   useEffect(()=>{if(player.current)player.current.volume=prefs.musicVolume*(talking?.22:1)},[prefs.musicVolume,talking,track,prefs.music]);
   const clips=useRef([]);
   const engine = useRef(null);

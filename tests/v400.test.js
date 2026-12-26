@@ -52,5 +52,5 @@ test("two independent signed-in friends form party, open room, start match; club
  assert.equal((await ask(a,"party",{action:"launch",mode:"Classic"})).ok,true)
  assert.equal((await room)[0].players.length,2)
  const view=once(b,"gameState");assert.equal((await ask(a,"startGame")).ok,true);assert.equal((await view)[0].duration,15000)
- const health=await fetch("http://127.0.0.1:"+port+"/health/details");assert.equal((await health.json()).version,"400.0.0")
+ const health=await fetch("http://127.0.0.1:"+port+"/health/details");assert.equal((await health.json()).version,"400.1.0")
 })

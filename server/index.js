@@ -14,6 +14,7 @@ import {modes,visibleBacks,modeClock,teamMode} from "../src/game/modes.js"
 import {takeAiTurn} from "../src/game/ai.js"
 import QRCode from "./qr/index.js"
 const community=communityStore(db)
+setInterval(()=>{try{community.cleanup()}catch{console.error("Message retention cleanup failed")}},3600000).unref()
 const deckOf=d=>modes.includes(d?.mode)?d.mode:"Classic"
 const identityOf=s=>s.data.handle?"account:"+s.data.handle:s.handshake.auth.identity
 import {spawn} from "node:child_process";
@@ -85,6 +86,14 @@ function seatPlayer(socket,name){
   return {id:socket.id,avatar,cosmetics,name:socket.data.handle||cleanName(name),handle:socket.data.handle,token,identity:identityOf(socket)};
 }
 const partyManager=createParties({
+ db,clubOf:h=>db.prepare("SELECT club FROM members WHERE handle=?").get(h)?.club,
+ match:(a,b,mode)=>{
+  if(rooms.size>=500)return {ok:false,error:"Room capacity reached."};
+  const clients=[a[0],b[0],a[1],b[1]].map(h=>[...io.sockets.sockets.values()].find(s=>s.data.handle===h&&!s.data.deleted&&!community.banned(h)&&!currentRoom(s)&&!queue.has(s.id)&&!s.data.passwordBusy));
+  if(clients.some(s=>!s))return {ok:false,error:"All members must be available."};
+  const code=makeRoomCode(),room={code,mode,seconds:modeClock(mode),size:7,hostId:clients[0].id,players:clients.map(s=>seatPlayer(s,s.data.handle)),rules:normalizeRules({},mode),quick:true,ranked:false};
+  rooms.set(code,room);for(const s of clients){s.join(code);s.data.roomCode=code}begin(room);return {ok:true,code};
+ },
  mutual:(a,b)=>!!db.prepare("SELECT 1 FROM links l JOIN links r ON r.sender=l.recipient AND r.recipient=l.sender WHERE l.sender=? AND l.recipient=?").get(a,b),
  blocked:(a,b)=>!!db.prepare("SELECT 1 FROM blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)").get(a,b,b,a),
  online:h=>[...io.sockets.sockets.values()].some(s=>s.data.handle===h&&!s.data.deleted&&!community.banned(h)),
@@ -392,7 +401,7 @@ function checkTurn(room, socket) {
 const auth=googleAuth(db,process.env,fetch,identify)
 const httpServer = createServer(async(req,res)=>{
  res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("X-Frame-Options","DENY");res.setHeader("Referrer-Policy","same-origin");
- if(req.url==="/health/details"&&req.method==="GET"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify({status:"ok",version:"400.0.0",uptimeSeconds:Math.floor(process.uptime()),region:process.env.SERVER_REGION||"local"}));return}
+ if(req.url==="/health/details"&&req.method==="GET"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify({status:"ok",version:"400.1.0",uptimeSeconds:Math.floor(process.uptime()),region:process.env.SERVER_REGION||"local"}));return}
  if(req.url.length>4096){res.writeHead(414);res.end();return}
  try{if(!await auth(req,res))serve(req,res)}catch{if(!res.headersSent)res.writeHead(500);res.end("Request failed")}
 });
@@ -403,7 +412,7 @@ const io = new Server(httpServer, {
   maxHttpBufferSize: 10000,
 });
 
-const brackets=bracketManager(io,{available:s=>!s.data.passwordBusy&&!currentRoom(s)&&!queue.has(s.id),launch:(players,mode,bracket)=>{
+const brackets=bracketManager(io,{db,available:s=>!s.data.passwordBusy&&!currentRoom(s)&&!queue.has(s.id),launch:(players,mode,bracket)=>{
  if(rooms.size>=500)throw Error("Capacity")
  const code=makeRoomCode(),room={code,mode,bracket,quick:true,seconds:modeClock(mode),size:mode==="Hardcore"?9:7,hostId:players[0].id,players:players.map(s=>seatPlayer(s,s.data.handle))}
  rooms.set(code,room);for(const s of players){s.join(code);s.data.roomCode=code}begin(room)
@@ -431,7 +440,7 @@ io.on("connection", (socket) => {
   });
   install(socket,{canDelete:h=>![...io.sockets.sockets.values()].some(s=>s.data.handle===h&&(currentRoom(s)||queue.has(s.id))) && ![...rooms.values()].some(r=>r.players.some(p=>p.handle===h)),onDeleted:h=>{
     for(const peer of io.sockets.sockets.values())if(peer.data.handle===h)peer.data.deleted=true;
-    partyManager.remove(h);scores.delete(h);ladder.delete("account:"+h);ladder.delete("team:account:"+h);
+    partyManager.remove(h);brackets.remove(h);scores.delete(h);ladder.delete("account:"+h);ladder.delete("team:account:"+h);
     try{if(scoreFile){writeFileSync(scoreFile+".tmp",JSON.stringify([...scores.values()]),{mode:0o600});renameSync(scoreFile+".tmp",scoreFile)}if(ladderPath){writeFileSync(ladderPath+".tmp",JSON.stringify([...ladder]),{mode:0o600});renameSync(ladderPath+".tmp",ladderPath)}}catch{console.error("Privacy leaderboard update failed")}
   }});
   if(socket.data.handle&&community.banned(socket.data.handle)){socket.disconnect(true);return}

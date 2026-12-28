@@ -10,7 +10,7 @@ export function roomRecovery(db,keyHex,clock=Date.now){
  const del=db.prepare("DELETE FROM room_checkpoints WHERE code=?")
  function save(room){
   if(room.quick||room.ranked||room.cup||room.bracket||room.botAssisted||room.recover===false||room.game?.winner!=null||room.players.some(p=>p.bot)){remove(room.code);return}
-  const raw=JSON.stringify({code:room.code,mode:room.mode,rules:room.rules,size:room.size,seconds:room.seconds,hostId:room.hostId,listed:room.listed,game:room.game,matchId:room.matchId,lock:room.lock,players:room.players.map(({id,name,avatar,handle,token,identity,ready})=>({id,name,avatar,handle,token,identity,ready})),replay:room.replay||[]})
+  const raw=JSON.stringify({code:room.code,mode:room.mode,rules:room.rules,size:room.size,seconds:room.seconds,hostId:room.hostId,listed:room.listed,game:room.game,matchId:room.matchId,lock:room.lock,players:room.players.map(({id,commsId,name,avatar,handle,token,identity,ready})=>({id,commsId,name,avatar,handle,token,identity,ready})),replay:room.replay||[]})
   if(raw.length>3_000_000)return
   const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",key,iv);cipher.setAAD(Buffer.from(room.code))
   const data=Buffer.concat([cipher.update(raw,"utf8"),cipher.final()])

@@ -1,7 +1,11 @@
+import {orderHand,handPage,pageForCard} from "../game/handView";
+import PowerGuide from "./PowerGuide";
+import {eventPresentation,effectBudget,motionEventKey} from "../game/presentation";
+import {powerText} from "../game/powers";
 import Collection from "./Collection";
 import {labels} from "../game/locale";
 import FlipTable from "./FlipTable";
-import {info} from "../game/modes";
+import {info,teamMode} from "../game/modes";
 import {readProfile as profile} from "../game/profile";
 import {DeviceSettings,useCardDrag} from "./Mobile";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -40,10 +44,10 @@ export function Modal({ title, children, onClose }) {
 
 export function Rules({ onClose }) {
   return <Modal title="How to play" onClose={onClose}>
-    <div className="rules-list">{Object.entries(info).map(([k,v])=><div key={k}><b>{k}</b><span>{v}</span></div>)}<div><b>Attack rules</b><span>In Chaos and Survival, +4 can be played freely. Counter an attack with any draw card, regardless of color. Timeouts collect the entire stack. A final card wins before a swap.</span></div>
-      <p>Empty your hand to win, except in Survival where only the last remaining player wins. Play a card that matches the current color, number or action.</p>
-      <div><b>Touch controls</b><span>Tap a glowing card or drag it onto the center of the table. Swipe sideways to browse your hand. In landscape, swipe along the bottom of the hand to scroll.</span></div>
-      <div><b>15 seconds</b><span>Classic uses 15 seconds. Blitz uses 5. If time runs out, you automatically draw a card and pass. In pass-and-play, the countdown starts when you reveal your hand.</span></div>
+    <PowerGuide mode="Classic"/><div className="rules-list">{Object.entries(info).map(([k,v])=><div key={k}><b>{k}</b><span>{v}</span></div>)}<div><b>Attack rules</b><span>In Chaos, Survival and Battle Royale, +4 can be played freely. Counter an attack with any draw card, regardless of color. Timeouts collect the entire stack. A final card wins before a swap.</span></div>
+      <p>Empty your hand to win, except in Survival and Battle Royale where only the last remaining player wins. Play a card that matches the current color, number or action.</p>
+      <div><b>Touch controls</b><span>Tap a glowing card or drag it onto the center of the table. Swipe sideways to browse your hand. In landscape, swipe sideways through the cards and tap to play. Large hands have pages and a Find playable shortcut.</span></div>
+      <div><b>15 seconds</b><span>Classic uses 15 seconds. Speed Clash uses 5; Blitz Rush uses 8. If time runs out, you automatically draw a card and pass. In pass-and-play, the countdown starts when you reveal your hand.</span></div>
       <div><b>Draw</b><span>Take one card if you need to. Drawing ends your turn.</span></div>
       <div><b>Skip / Reverse</b><span>Skip the next player or switch direction. Reverse acts like Skip with two players.</span></div>
       <div><b>Classic +2 / +4</b><span>The next player draws cards and is skipped. Draw Four requires no card of the active color in your hand.</span></div>
@@ -108,24 +112,42 @@ function WildPicker({ onChoose, onCancel }) {
 function Hand({ commsRef, rules, hand, top, currentColor, canInteract, onCard, selected, onChoose, onCancel, onDraw, canCall, canCatch, onCall, onCatch, heading, waiting }) {
   const dragHandlers=useCardDrag(onCard,canInteract,top,hand);
   const [sort, setSort] = useState("dealt");
-  const sorted = useMemo(()=>{
-    if(sort!=="color")return hand;
-    const palette=[...colors,"black"],compare=new Intl.Collator(undefined,{numeric:true});
-    return [...hand].sort((a,b)=>palette.indexOf(a.color)-palette.indexOf(b.color)||compare.compare(String(a.value),String(b.value)));
-  },[hand,sort]);
+  const [page,setPage]=useState(0);
+  const rail=useRef(null),jump=useRef(null);
   const playable=useMemo(()=>new Set(canInteract?hand.filter(c=>canPlay(c,hand,top,currentColor,rules)).map(c=>c.id):[]),[canInteract,hand,top,currentColor,rules]);
-  const legalCount = playable.size;
+  const sorted=useMemo(()=>orderHand(hand,sort,playable),[hand,sort,playable]);
+  const {pages,index,cards}=handPage(sorted,page);
+  const legalCount=playable.size;
+  useEffect(()=>{if(page!==index)setPage(index)},[page,index]);
+  useEffect(()=>{
+    const node=rail.current;
+    if(!node)return;
+    if(jump.current!=null){
+      const target=Array.from(node.querySelectorAll("[data-card-id]")).find(el=>el.dataset.cardId===String(jump.current));
+      if(target){target.scrollIntoView({block:"nearest",inline:"center"});jump.current=null}
+    }else node.scrollLeft=0;
+  },[index,sort]);
+  function locate(){
+    const card=sorted.find(c=>playable.has(c.id));
+    if(!card)return;
+    const dest=pageForCard(sorted,card.id);
+    if(dest===index){
+      const target=Array.from(rail.current?.querySelectorAll("[data-card-id]")||[]).find(el=>el.dataset.cardId===String(card.id));
+      target?.scrollIntoView({block:"nearest",inline:"center"});
+    }else{jump.current=card.id;setPage(dest)}
+  }
   return <section className="hand-panel">
     {commsRef && <div className="match-talk" ref={commsRef} role="group" aria-label="In-game communication"/>}
     <div className="hand-heading"><div><h3>{heading}</h3><p>{waiting ? waiting : canInteract ? `${hand.length} cards · ${legalCount} playable` : `${hand.length} cards · Waiting`}</p></div>
-      {hand.length > 1 && <label className="sort-control">Sort <select aria-label="Sort cards" value={sort} onChange={e=>setSort(e.target.value)}><option value="dealt">Dealt order</option><option value="color">Color</option></select></label>}
+      {hand.length > 1 && <label className="sort-control">Sort <select aria-label="Sort cards" value={sort} onChange={e=>{jump.current=null;setPage(0);setSort(e.target.value)}}><option value="dealt">Dealt order</option><option value="color">Color</option><option value="playable">Playable first</option></select></label>}
     </div>
 
-    {hand.length > 0 ? <div className="hand-cards" aria-label="Cards in hand">{sorted.map((card,index)=>{
+    {(pages>1||legalCount>0&&hand.length>1)&&<div className="hand-tools">{pages>1&&<><button type="button" disabled={index===0} onClick={()=>setPage(index-1)} aria-label="Previous card page">‹</button><span aria-live="polite">Page {index+1} of {pages}</span><button type="button" disabled={index===pages-1} onClick={()=>setPage(index+1)} aria-label="Next card page">›</button></>}{legalCount>0&&hand.length>1&&<button type="button" onClick={locate}>Find playable</button>}</div>}
+    {hand.length > 0 ? <div ref={rail} className="hand-cards" aria-label="Cards in hand">{cards.map((card,index)=>{
       const legal=playable.has(card.id);
-      return <button type="button" className={`card-control ${legal?"playable":"unplayable"} ${selected===card.id?"selected":""}`} key={card.id} style={{"--deal-delay":`${Math.min(index,8)*20}ms`}} {...dragHandlers(card,legal)} aria-label={describeCard(card)+(card.back?", reverse face "+describeCard(card.back):"")} aria-disabled={!legal}><Card color={card.color} value={card.value}/>{card.back&&<span className={"inner-back mini-"+card.back.color} title={describeCard(card.back)}>{rules.dark?"☀":"☾"} {card.back.value}</span>}{legal && <span className="legal-glow"/>}</button>;
+      return <button type="button" className={`card-control ${legal?"playable":"unplayable"} ${selected===card.id?"selected":""}`} key={card.id} data-card-id={card.id} style={{"--deal-delay":`${Math.min(index,8)*20}ms`}} {...dragHandlers(card,legal)} title={powerText(card,rules.mode,rules)} aria-label={describeCard(card)+". "+powerText(card,rules.mode,rules)+(card.back?", reverse face "+describeCard(card.back):"")} aria-disabled={!legal}><Card color={card.color} value={card.value}/>{card.back&&<span className={"inner-back mini-"+card.back.color} title={describeCard(card.back)}>{rules.dark?"☀":"☾"} {card.back.value}</span>}{legal && <span className="legal-glow"/>}</button>;
     })}</div> : <div className="waiting-panel"><span className="thinking-dots"><i/><i/><i/></span>{waiting || "Waiting for next turn"}</div>}
-    <div className="game-actions"><Button onClick={onDraw} disabled={!canInteract}>{rules.debt?"Take "+rules.debt+" cards":(rules.customRules||rules.rules)?.drawCount>1?"＋ Draw "+(rules.customRules||rules.rules).drawCount+" cards":"＋ Draw a card"}</Button>
+    <PowerGuide mode={rules.mode||"Classic"} rules={rules} compact/><div className="game-actions"><Button onClick={onDraw} disabled={!canInteract}>{rules.debt?"Take "+rules.debt+" cards":(rules.customRules||rules.rules)?.drawCount>1?"＋ Draw "+(rules.customRules||rules.rules).drawCount+" cards":"＋ Draw a card"}</Button>
       <Button variant="danger" onClick={onCall} disabled={!canCall}>UNO!</Button>
       {canCatch && <Button variant="secondary" onClick={onCatch}>Catch UNO</Button>}
     </div>
@@ -133,11 +155,13 @@ function Hand({ commsRef, rules, hand, top, currentColor, canInteract, onCard, s
   </section>;
 }
 
-function Victory({ replayLabel,winner, names, counts, isYou, onReplay, onExit, waitingReplay }) {
-  return <section className="victory-panel" role="status">
-    <div className="confetti" aria-hidden="true">{Array.from({length:24},(_,i)=><i key={i} style={{"--i":i,"--x":`${(i*37)%100}%`,"--confetti-color": ["#ff695e","#f8d552","#73e8b0","#7bafff"][i%4]}}/>)}</div>
-    <div className="winner-icon">♛</div>
-    <p className="eyebrow">MATCH COMPLETE</p><h2>{isYou ? "You win!" : `${winner} wins!`}</h2><p>{winner} won the match.</p>
+function Victory({ replayLabel,winner, names, counts, isYou, perspective, budget, onReplay, onExit, waitingReplay }) {
+  const result=isYou?"win":perspective==="shared"||perspective==="spectator"?"complete":"loss";
+  const celebrate=result!=="loss";
+  return <section className={"victory-panel result-"+result} role="status">
+    {celebrate&&budget.confetti>0&&<div className="confetti" aria-hidden="true">{Array.from({length:budget.confetti},(_,i)=><i key={i} style={{"--i":i,"--x":`${(i*37)%100}%`,"--confetti-color": ["#ff695e","#f8d552","#73e8b0","#7bafff"][i%4]}}/>)}</div>}
+    <div className="winner-icon" aria-hidden="true">{result==="loss"?"◇":"♛"}</div>
+    <p className="eyebrow">{result==="win"?"VICTORY":result==="loss"?"DEFEAT":"MATCH COMPLETE"}</p><h2>{isYou ? "You win!" : result==="loss"?"Better luck next time":`${winner} wins!`}</h2><p>{winner} won the match.</p>
     <div className="result-counts">{names.map((n,i)=><div key={i}><span>{n}</span><strong>{counts[i]}</strong><small>left</small></div>)}</div>
     <div className="game-actions">{onReplay ? <Button onClick={onReplay}>{replayLabel||"Play again"}</Button> : <p>{waitingReplay}</p>}<Button variant="secondary" onClick={onExit}>Exit match</Button></div>
   </section>;
@@ -167,8 +191,6 @@ export function TurnClock({ duration=TURN_DURATION_MS, deadline, clockOffset = 0
   </div>;
 }
 
-const actionLabels={wave:"ALL RIVALS WAVE",surge:"SURGE",flip:"FLIP",eclipse:"PLAY AGAIN",shadow:"SHADOW",swap:"SWAP",blast:"BLAST",nova:"NOVA",skip:"SKIP",reverse:"REVERSE",draw2:"+2",wild4:"+4",wild:"WILD COLOR",uno:"UNO!",catch:"UNO CAUGHT",timeout:"TIME UP",start:"GAME ON"};
-const actionIcons={wave:"⚡",surge:"+3",flip:"↻",eclipse:"☾",shadow:"+3",swap:"⇆",blast:"+5",nova:"+8",skip:"⊘",reverse:"⇄",draw2:"+2",wild4:"+4",wild:"✦",uno:"!",catch:"!",timeout:"⌛",start:"✦"};
 function actionEffect(event,index) {
   if(!event)return null;
   if(event.target===index&&event.amount>0)return {...event,label:`+${event.amount}`};
@@ -177,26 +199,28 @@ function actionEffect(event,index) {
   if(event.actor===index&&event.kind==="timeout")return {...event,label:"TIME UP"};
   return null;
 }
-function ActionBurst({event}) {
-  if(!event||!actionLabels[event.kind])return null;
-  return <div className={`action-burst burst-${event.kind}`} aria-hidden="true">
-    <div className="burst-rays">{Array.from({length:12},(_,i)=><i key={i} style={{"--angle":`${i*30}deg`,"--delay":`${i%3*25}ms`}}/>)}</div>
-    <div className="burst-medallion"><span>{actionIcons[event.kind]}</span></div>
-    <span className="burst-label">{actionLabels[event.kind]}</span>
+function ActionBurst({event,budget}) {
+  const effect=eventPresentation(event);
+  if(!effect||!budget.motion)return null;
+  return <div className={`action-burst burst-${effect.key}`} style={{"--burst":effect.color}} aria-hidden="true">
+    <div className="impact-ring"/><div className="burst-rays">{Array.from({length:budget.rays},(_,i)=><i key={i} style={{"--angle":`${i*360/budget.rays}deg`,"--delay":`${i%3*25}ms`}}/>)}</div>
+    <div className="burst-medallion"><span>{effect.icon}</span></div>
+    <span className="burst-label">{effect.label}</span>
   </div>;
 }
 function center(rect){return {x:rect.left+rect.width/2,y:rect.top+rect.height/2,width:rect.width}}
 function flightStyle(from,to,width,index=0,delay=0) {
   return {"--from-x":`${from.x}px`,"--from-y":`${from.y}px`,"--to-x":`${to.x}px`,"--to-y":`${to.y}px`,"--card-width":`${width}px`,"--from-scale":from.width/width,"--to-scale":to.width/width,"--flight-delay":`${delay+index*65}ms`};
 }
-function useCardFlights(root, event, seat, motion) {
+function useCardFlights(root, event, seat, budget, matchId) {
+  const key=motionEventKey(matchId,event),motion=budget.motion,limit=budget.flights;
   const source=useRef(null), previous=useRef(null);
   const [bundle,setBundle]=useState(null);
-  const flights=motion&&bundle&&event?.id===bundle.id?bundle.items:[];
+  const flights=motion&&bundle&&key===bundle.key?bundle.items:[];
   const remember=(card,element)=>{if(element)source.current={id:card.id,rect:element.getBoundingClientRect(),at:Date.now()}};
   useLayoutEffect(()=>{
-    if(!event||previous.current===event.id)return;
-    const prior=previous.current;previous.current=event.id;
+    if(!event||previous.current===key)return;
+    const prior=previous.current;previous.current=key;
     // First paint or rematch: deal animations handle initial cards.
     if(prior===null||event.kind==="start"||!motion||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     const board=root.current;if(!board)return;
@@ -222,27 +246,33 @@ function useCardFlights(root, event, seat, motion) {
     if(event.amount>0&&pile&&event.target!=null){
       const start=center(pile);
       const end=event.target===seat&&hand?{x:hand.left+Math.min(hand.width*.65,170),y:hand.top+Math.min(hand.height*.45,85),width:pile.width*.72}:seatRect(event.target)||{...start,y:start.y-90,width:pile.width*.45};
-      for(let i=0;i<Math.min(event.amount,4);i++)next.push({card:null,style:flightStyle(start,{...end,width:Math.min(end.width,pile.width*.78)},pile.width*.73,i,event.card?180:0)});
+      for(let i=0;i<Math.min(event.amount,limit);i++)next.push({card:null,style:flightStyle(start,{...end,width:Math.min(end.width,pile.width*.78)},pile.width*.73,i,event.card?180:0)});
     }
-    setBundle({id:event.id,items:next});
+    setBundle({key,items:next});
     const timer=setTimeout(()=>setBundle(null),1000);
     return ()=>clearTimeout(timer);
-  },[root,event,seat,motion]);
+  },[root,key]);
   return {remember,flights};
 }
-export function GameBoard({ commsRef, rules={}, duration, replayLabel, event, motion=true, deadline, clockOffset, names, counts, bots, current, seat, winner, top, currentColor, drawCount, direction, status, notice, lastAction, history, hand, canInteract, onCard, onDraw, canCall, onCall, canCatch, onCatch, selected, onChoose, onCancel, onReplay, onExit, heading, waiting, waitingReplay, isYouWinner=false }) {
+export function GameBoard({ commsRef, rules={}, duration, replayLabel, event, motion=true, quality="high", matchId, resultPerspective, deadline, clockOffset, names, counts, bots, current, seat, winner, top, currentColor, drawCount, direction, status, notice, lastAction, history, hand, canInteract, onCard, onDraw, canCall, onCall, canCatch, onCatch, selected, onChoose, onCancel, onReplay, onExit, heading, waiting, waitingReplay, isYouWinner=false }) {
   const over = winner !== null;
   const root=useRef(null);
+  const [reduced,setReduced]=useState(()=>typeof window!=="undefined"&&!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  useEffect(()=>{
+    const query=window.matchMedia?.("(prefers-reduced-motion: reduce)");if(!query)return;
+    const update=()=>setReduced(query.matches);query.addEventListener?.("change",update);return()=>query.removeEventListener?.("change",update);
+  },[]);
+  const budget=effectBudget(quality,motion&&!reduced);
   useEffect(()=>{
     const active=root.current?.querySelector(".seat.active");
     if(!active)return;
     const row=active.parentElement;
     if(row.scrollWidth<=row.clientWidth)return;
     const target=active.getBoundingClientRect(),bounds=row.getBoundingClientRect();
-    row.scrollBy({left:target.left-bounds.left+(target.width-bounds.width)/2,behavior:motion&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"instant"});
-  },[current,motion,over]);
-  const {remember,flights}=useCardFlights(root,event,seat,motion);
-  return <div className="game-grid" data-dark={!!rules.dark} data-mode={rules.mode} ref={root}>
+    row.scrollBy({left:target.left-bounds.left+(target.width-bounds.width)/2,behavior:budget.motion?"smooth":"instant"});
+  },[current,budget.motion,over]);
+  const {remember,flights}=useCardFlights(root,event,seat,budget,matchId);
+  return <div className="game-grid" data-dark={!!rules.dark} data-mode={rules.mode} data-fx={budget.motion?quality:"off"} ref={root}>
     <main className="board-main">
       {rules.limit>0&&<div className="battle-line">
         <b>{rules.mode==="Chaos"?"⚡ Stack "+(rules.debt||0):"♜ "+(counts.length-rules.out.length)+" / "+counts.length+" alive"}</b>
@@ -257,15 +287,15 @@ export function GameBoard({ commsRef, rules={}, duration, replayLabel, event, mo
       </div>
       {notice && <div className="notice" role="status">{notice}</div>}
       {rules.mode==="Dimension Flip"&&!over&&seat>=0&&seat!=null&&<FlipTable rules={rules} names={names} seat={seat} hand={hand} top={top} currentColor={currentColor} current={current} direction={direction} canInteract={canInteract}/>}
-      <Table key={String(rules.dark)} landing={flights.some(f=>!!f.card)} effect={motion&&event? <ActionBurst key={event.id} event={event}/>:null} discard={top} currentColor={currentColor} drawCount={drawCount} direction={direction} onDraw={onDraw} canDraw={canInteract && !over}>
-        {names.map((n,i)=><PlayerSeat avatar={rules.avatars?.[i]||(i===seat?localStorage.getItem("ccAvatar"):null)} limit={rules.limit} key={i} index={i} effect={motion?actionEffect(event,i):null} name={rules.out?.includes(i)?"OUT · "+n:n} count={counts[i]} active={!over && i===current} bot={bots?.[i]} you={seat===i}/>)}
+      <Table key={String(rules.dark)} landing={flights.some(f=>!!f.card)} effect={budget.motion&&event? <ActionBurst key={motionEventKey(matchId,event)} event={event} budget={budget}/>:null} discard={top} currentColor={currentColor} drawCount={drawCount} direction={direction} onDraw={onDraw} canDraw={canInteract && !over}>
+        {names.map((n,i)=><PlayerSeat avatar={rules.avatars?.[i]||(i===seat?localStorage.getItem("ccAvatar"):null)} limit={rules.limit} key={i} index={i} effect={budget.motion?actionEffect(event,i):null} name={rules.out?.includes(i)?"OUT · "+n:n} count={counts[i]} active={!over && i===current} bot={bots?.[i]} you={seat===i}/>)}
       </Table>
-      {over ? <Victory replayLabel={replayLabel} winner={names[winner]} names={names} counts={counts} isYou={isYouWinner} onReplay={onReplay} onExit={onExit} waitingReplay={waitingReplay}/> : <Hand commsRef={commsRef} rules={rules} hand={hand} top={top} currentColor={currentColor} canInteract={canInteract} onCard={(card,element)=>{if(canInteract&&canPlay(card,hand,top,currentColor,rules))remember(card,element);onCard(card)}} selected={selected} onChoose={onChoose} onCancel={onCancel} onDraw={onDraw} canCall={canCall} onCall={onCall} canCatch={canCatch} onCatch={onCatch} heading={heading} waiting={waiting}/>}
+      {over ? <Victory replayLabel={replayLabel} winner={teamMode(rules.mode)?"Team "+(winner%2?"B":"A"):names[winner]} names={names} counts={counts} isYou={isYouWinner} perspective={resultPerspective||((seat===null||seat<0)?"spectator":"player")} budget={budget} onReplay={onReplay} onExit={onExit} waitingReplay={waitingReplay}/> : <Hand key={matchId||"hand"} commsRef={commsRef} rules={rules} hand={hand} top={top} currentColor={currentColor} canInteract={canInteract} onCard={(card,element)=>{if(canInteract&&canPlay(card,hand,top,currentColor,rules))remember(card,element);onCard(card)}} selected={selected} onChoose={onChoose} onCancel={onCancel} onDraw={onDraw} canCall={canCall} onCall={onCall} canCatch={canCatch} onCatch={onCatch} heading={heading} waiting={waiting}/>}
     </main>
     <aside className="activity-panel"><div className="section-head"><h3>Match activity</h3><span className="live-dot">LIVE</span></div>
       <ul className="activity-list">{(history?.length ? history : [lastAction]).filter(Boolean).map((line,i)=><li key={i} className={i===0?"latest":""}><span className="activity-dot"/><span>{line}</span></li>)}</ul>
       <div className="match-tip"><strong>Quick tip</strong><p>Glowing cards can be played. Click the draw pile or use the draw button.</p></div>
     </aside>
-    {motion&&flights.length>0&&createPortal(<div className="flight-layer" aria-hidden="true">{flights.map((f,i)=><div key={`${event?.id}-${i}`} className="flying-card" style={f.style}><Card faceDown={!f.card} color={f.card?.color} value={f.card?.value}/></div>)}</div>,document.body)}
+    {budget.motion&&flights.length>0&&createPortal(<div className="flight-layer" aria-hidden="true">{flights.map((f,i)=><div key={`${event?.id}-${i}`} className="flying-card" style={f.style}><Card faceDown={!f.card} color={f.card?.color} value={f.card?.value}/></div>)}</div>,document.body)}
   </div>;
 }

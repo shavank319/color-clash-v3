@@ -36,3 +36,13 @@
 .match-talk .comms-members{max-height:50px}
 .match-talk form{position:sticky;bottom:0;background:var(--surface)}
 @media(max-height:570px){.match-talk .comms-box{position:fixed;top:5px;bottom:auto;max-height:70dvh;width:min(390px,96vw)}}
+/* Larger tap targets and wrapping participant controls on narrow screens. */
+.comms-members{max-height:140px;overscroll-behavior:contain}
+.match-talk .comms-members{max-height:125px}
+.comms-members>div{flex-wrap:wrap;padding:5px 0;border-bottom:1px solid #ffffff12}
+.comms-members>div>span{min-width:72px;overflow-wrap:anywhere}
+.comms-player-actions{display:flex;gap:3px;flex-wrap:wrap}
+.comms-player-actions button{min-height:36px}
+.comms button[aria-pressed=true]{border-color:var(--accent)}
+.comms-members input[type=range]{max-width:110px}
+@media(max-width:500px){.comms-bar button{min-height:42px}.match-talk .comms-members{max-height:110px}.comms-player-actions button{min-height:40px}}

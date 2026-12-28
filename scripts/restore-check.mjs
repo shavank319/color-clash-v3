@@ -1,15 +1,13 @@
-import {DatabaseSync,backup} from 'node:sqlite'
 import {existsSync,mkdirSync,copyFileSync} from 'node:fs'
 import {join} from 'node:path'
-const [source,destination]=process.argv.slice(2)
-if(!source||!destination||!existsSync(join(source,'clash.sqlite'))||existsSync(destination))throw Error('Usage: node scripts/restore-check.mjs BACKUP_DIRECTORY NEW_TEST_DIRECTORY')
-const db=new DatabaseSync(join(source,'clash.sqlite'),{readOnly:true})
-try{
- const result=db.prepare('PRAGMA integrity_check').get()
- if(Object.values(result)[0]!=='ok')throw Error('Backup integrity check failed')
- mkdirSync(destination,{mode:0o700})
- await backup(db,join(destination,'clash.sqlite'))
- for(const name of ['scores.json','scores.json.ranked'])if(existsSync(join(source,name)))copyFileSync(join(source,name),join(destination,name))
- const restored=new DatabaseSync(join(destination,'clash.sqlite'),{readOnly:true})
- try{console.log('Restore verified:',restored.prepare('PRAGMA integrity_check').get(), 'accounts:',restored.prepare('SELECT COUNT(*) n FROM users').get().n)}finally{restored.close()}
-}finally{db.close()}
+import {validateBackup,privateFile,allowedFiles} from './backup-integrity.mjs'
+const args=process.argv.slice(2),[source,destination]=args.filter(a=>a!=='--legacy')
+if(!source||!destination||existsSync(destination))throw Error('Usage: node scripts/restore-check.mjs BACKUP_DIRECTORY NEW_TEST_DIRECTORY [--legacy]')
+const count=await validateBackup(source,{legacy:args.includes('--legacy')})
+mkdirSync(destination,{mode:0o700})
+for(const name of [...allowedFiles,'manifest.json'])if(existsSync(join(source,name))){
+ copyFileSync(join(source,name),join(destination,name));privateFile(join(destination,name))
+}
+const restored=await validateBackup(destination,{legacy:args.includes('--legacy')})
+if(restored!==count)throw Error('Restored account count differs')
+console.log('Restore verified: SQLite integrity OK; accounts:',restored)

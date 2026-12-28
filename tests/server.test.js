@@ -76,13 +76,13 @@ test("two-client online match: create, join, host-only start, private hands, val
   const active=va.currentPlayer===va.seat?a:b;
   const inactive=active===a?b:a;
   const activeView=active===a?va:vb;
-  assert.equal((await ask(inactive,"drawCard")).ok,false);
-  assert.equal((await ask(active,"playCard",{cardId:-1})).ok,false);
+  assert.equal((await ask(inactive,"drawCard",{matchId:va.matchId,turnNumber:va.turnNumber})).ok,false);
+  assert.equal((await ask(active,"playCard",{cardId:-1,matchId:va.matchId,turnNumber:va.turnNumber})).ok,false);
   const previousTurn=va.turnNumber;
   // Play a legal move if available, otherwise draw.
   const playable=activeView.myHand.find(c=>canPlay(c,activeView.myHand,activeView.top,activeView.currentColor));
   pendingA=nextEvent(a,"gameState"); pendingB=nextEvent(b,"gameState");
-  const move=playable ? await ask(active,"playCard",{cardId:playable.id,color:"red"}) : await ask(active,"drawCard");
+  const move=playable ? await ask(active,"playCard",{cardId:playable.id,color:"red",matchId:va.matchId,turnNumber:va.turnNumber}) : await ask(active,"drawCard",{matchId:va.matchId,turnNumber:va.turnNumber});
   assert.equal(move.ok,true);
   [va,vb]=await Promise.all([pendingA,pendingB]);
   assert.deepEqual(va.handCounts,vb.handCounts);
@@ -92,7 +92,7 @@ test("two-client online match: create, join, host-only start, private hands, val
   if(va.lastEvent.card)assert.equal(va.lastEvent.card.id,va.top.id);
   assert.equal(va.turnNumber,previousTurn+1);
   assert.equal(va.turnDeadline,vb.turnDeadline);
-  assert.equal((await ask(active,"catchUno")).ok,false);
+  assert.equal((await ask(active,"catchUno",{matchId:va.matchId,eventId:va.lastEvent.id})).ok,false);
   for (let i = 0; i < 2000 && va.winner === null; i++) {
     // Pace simulated turns to stay within the same request budget as human players.
     await new Promise(resolve=>setTimeout(resolve,75));
@@ -102,12 +102,12 @@ test("two-client online match: create, join, host-only start, private hands, val
     if (available && view.myHand.length === 2) {
       pendingA=nextEvent(a,"gameState"); pendingB=nextEvent(b,"gameState");
       const unchangedDeadline=va.turnDeadline;
-      assert.equal((await ask(actor,"callUno")).ok,true);
+      assert.equal((await ask(actor,"callUno",{matchId:va.matchId,eventId:va.lastEvent.id})).ok,true);
       [va,vb]=await Promise.all([pendingA,pendingB]);
       assert.equal(va.turnDeadline,unchangedDeadline);
     }
     pendingA=nextEvent(a,"gameState"); pendingB=nextEvent(b,"gameState");
-    const result = available ? await ask(actor,"playCard",{cardId:available.id,color:"red"}) : await ask(actor,"drawCard");
+    const result = available ? await ask(actor,"playCard",{cardId:available.id,color:"red",matchId:va.matchId,turnNumber:va.turnNumber}) : await ask(actor,"drawCard",{matchId:va.matchId,turnNumber:va.turnNumber});
     assert.equal(result.ok,true);
     [va,vb]=await Promise.all([pendingA,pendingB]);
     assert.deepEqual(va.handCounts,vb.handCounts);
@@ -119,12 +119,15 @@ test("two-client online match: create, join, host-only start, private hands, val
   assert.equal(va.handCounts[va.winner],0);
   const ranking=await ask(a,"getLeaderboard");
   assert.deepEqual(ranking.scores,[{name:va.names[va.winner],wins:1}]);
-  assert.equal((await ask(a,"drawCard")).ok,false);
+  assert.equal((await ask(a,"drawCard",{matchId:va.matchId,turnNumber:va.turnNumber})).ok,false);
+  assert.equal((await ask(a,"vote",{})).ok,false);
+  assert.equal((await ask(a,"vote",{matchId:"ended-match"})).ok,false);
   pendingA=nextEvent(a,"gameState"); pendingB=nextEvent(b,"gameState");
-  assert.equal((await ask(a,"vote")).ok,true);
-  assert.equal((await ask(b,"vote")).ok,true);
+  assert.equal((await ask(a,"vote",{matchId:va.matchId})).ok,true);
+  assert.equal((await ask(b,"vote",{matchId:va.matchId})).ok,true);
   [va,vb]=await Promise.all([pendingA,pendingB]);
   assert.equal(va.winner,null);
+  assert.equal(va.starter,1);assert.equal(vb.starter,1);
   const stopped=nextEvent(a,"gameStopped");
   b.disconnect();
   assert.match((await stopped).reason,/left/);

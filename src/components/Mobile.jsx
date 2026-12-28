@@ -60,10 +60,11 @@ export function useCardDrag(onCard,canInteract,top,hand){
       if(!e.isPrimary||e.button!==0)return;
       clear();block.current=null;
       if(!legal)return;
+      if(e.pointerType==="touch"&&window.matchMedia("(orientation:landscape) and (max-height:530px)").matches)return;
       const el=e.currentTarget;
       const area=el.closest(".board-main")?.querySelector(".table-center");
       if(!area)return;
-      el.setPointerCapture(e.pointerId);
+      try{el.setPointerCapture(e.pointerId)}catch{return}
       drag.current={el,area,id:e.pointerId,x:e.clientX,y:e.clientY};
     },
     onPointerMove(e){

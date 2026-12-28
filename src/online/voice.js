@@ -38,12 +38,13 @@ export function createCall(socket,code,update){
     else report()
   }
   function listen(audio){
-    audio.play().catch(()=>{
+    Promise.resolve(audio.play()).catch(()=>{
       if(audio.srcObject&&session){warning="Tap Enable audio to hear the call.";report()}
     })
   }
   function peer(id,token){
-    if(peers.has(id))return peers.get(id)
+    if(peers.get(id)?.token===token)return peers.get(id)
+    if(peers.has(id))drop(id)
     const pc=new RTCPeerConnection({iceServers:servers})
     const audio=new Audio()
     audio.volume=volume*(levels.get(id)??1);audio.autoplay=true;audio.muted=ignored.has(id)
@@ -74,6 +75,7 @@ export function createCall(socket,code,update){
     }
     for(const track of stream.getAudioTracks())pc.addTrack(track,stream)
     p.describe=async description=>{
+      if(peers.get(id)!==p||!session)return
       await pc.setLocalDescription(description)
       signal({type:description.type,sdp:description.sdp})
     }
@@ -96,12 +98,13 @@ export function createCall(socket,code,update){
           return
         }
         await p.pc.setRemoteDescription({type:msg.type,sdp:msg.sdp})
+        if(peers.get(msg.from)!==p||!session)return
         for(const candidate of p.queue.splice(0))await p.pc.addIceCandidate(candidate)
         if(msg.type==="offer")await p.describe(await p.pc.createAnswer())
-      }).catch(failed)
+      }).catch(()=>{if(peers.get(msg.from)===p)failed()})
     }catch{failed()}
   }
-  async function join(){
+  async function join({muted=false}={}){
     if(pending||session)return
     const attempt=++request
     pending=true;warning="";report()
@@ -112,17 +115,20 @@ export function createCall(socket,code,update){
       if(attempt!==request){media.getTracks().forEach(t=>t.stop());return}
       stream=media
       const mic=stream.getAudioTracks()[0]
+      if(!mic)throw Error("No microphone track available.")
       if("contentHint" in mic)mic.contentHint="speech"
+      mic.enabled=!muted
       mic.onended=()=>leave()
       if(!socket.connected)throw Error("Reconnect before joining voice.")
-      const response=await socket.timeout(8000).emitWithAck("voiceJoin",{code})
+      const response=await socket.timeout(8000).emitWithAck("voiceJoin",{code,muted})
       if(attempt!==request)return
       if(!response?.ok)throw Error(response.error||"Unable to join voice.")
       session=response.session;servers=response.iceServers;pending=false
       report()
       for(const x of response.others){
+        if(!people.some(y=>y.id===x.id&&y.session===x.session))continue
         const p=peer(x.id,x.session)
-        p.chain=p.pc.createOffer().then(p.describe).catch(failed)
+        p.chain=p.pc.createOffer().then(p.describe).catch(()=>{if(peers.get(x.id)===p)failed()})
       }
     }catch(e){
       if(attempt!==request)return
@@ -142,10 +148,10 @@ export function createCall(socket,code,update){
   return {
     join,leave,
     volume(value){
-      volume=Math.max(0,Math.min(1,value))
+      volume=Number.isFinite(value)?Math.max(0,Math.min(1,value)):1
       for(const [id,p] of peers)p.audio.volume=volume*(levels.get(id)??1)
     },
-    peerVolume(id,value){levels.set(id,Math.max(0,Math.min(1,value)));if(peers.has(id))peers.get(id).audio.volume=volume*levels.get(id)},
+    peerVolume(id,value){levels.set(id,Number.isFinite(value)?Math.max(0,Math.min(1,value)):1);if(peers.has(id))peers.get(id).audio.volume=volume*levels.get(id)},
     setMuted(value){
       const track=stream?.getAudioTracks()[0]
       if(!track||track.enabled===!value)return

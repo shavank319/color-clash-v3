@@ -1,0 +1,42 @@
+/* Presentation layer: original geometric motifs, no external graphics. */
+.game-grid{--fx-color:var(--accent)}
+.game-grid[data-fx="off"] .action-burst,.game-grid[data-fx="off"] .seat-callout{display:none!important}
+.game-grid .action-burst{filter:none}
+.game-grid .burst-medallion{position:relative;overflow:hidden}
+.game-grid .burst-medallion::after{content:"";position:absolute;inset:5px;border-radius:50%;border:1px solid color-mix(in srgb,var(--burst) 30%,transparent);pointer-events:none}
+.game-grid .burst-label{letter-spacing:.07em;max-width:min(240px,82vw);white-space:normal;text-align:center}
+.burst-flip .burst-medallion,.burst-swap .burst-medallion{animation:power-flip .58s cubic-bezier(.2,.8,.25,1) both}
+.burst-shield .burst-medallion{border-radius:24%;animation:shield-lock .52s both}
+.burst-nova .impact-ring,.burst-wave .impact-ring,.burst-storm .impact-ring{animation:shockwave .7s ease-out both}
+.burst-crown .burst-medallion,.burst-energy .burst-medallion,.burst-rush .burst-medallion,.burst-twin .burst-medallion,.burst-fusion .burst-medallion{animation:power-lift .55s cubic-bezier(.2,.75,.3,1) both}
+.burst-lock .burst-medallion,.burst-relay .burst-medallion{animation:power-flip .45s both}
+.burst-reality .burst-medallion>span{animation:reverse-turn .62s both}
+@keyframes power-flip{0%{transform:perspective(360px) rotateY(-85deg) scale(.72)}65%{transform:perspective(360px) rotateY(15deg) scale(1.08)}100%{transform:perspective(360px) rotateY(0deg)}}
+@keyframes shield-lock{0%{transform:scale(.7);opacity:.3}65%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+@keyframes power-lift{0%{transform:translateY(15px) scale(.6)}70%{transform:translateY(-3px) scale(1.13)}100%{transform:none}}
+@keyframes shockwave{0%{opacity:.8;scale:.45}100%{opacity:0;scale:1.8}}
+.game-grid[data-fx]:not([data-fx="off"]) .reverse-rows{animation:reverse-reveal .34s ease-out both}
+@keyframes reverse-reveal{0%{opacity:.35;transform:perspective(600px) rotateX(-13deg)}100%{opacity:1;transform:none}}
+.result-win,.result-complete{background:radial-gradient(ellipse at 50% 0%,#456b4370,transparent 64%),var(--surface);border-color:#a4e98b65}
+.result-win .winner-icon{box-shadow:0 0 32px #facd4940}
+.result-loss{border-color:#8a9ac14d;background:radial-gradient(ellipse at 50% 0%,#42537145,transparent 66%),var(--surface)}
+.result-loss .winner-icon{color:#a6b9db;background:#202939;border-color:#8fa5d451;box-shadow:none;animation:result-settle .4s ease-out both}
+.result-loss h2{font-size:clamp(1.35rem,5vw,1.95rem)}
+.result-loss .eyebrow{color:#c1cde2}
+@keyframes result-settle{0%{transform:translateY(-7px);opacity:.3}100%{transform:none;opacity:1}}
+.result-counts{max-width:100%;justify-content:center}
+.result-counts>div{max-width:100%;overflow-wrap:anywhere}
+.game-grid[data-fx="medium"] .flying-card{filter:none}
+.game-grid[data-fx="medium"] .burst-rays i{box-shadow:none}
+@media(max-width:700px){
+ .game-grid .burst-medallion{width:clamp(46px,12vw,58px);height:clamp(46px,12vw,58px);font-size:1.55rem}
+ .game-grid .burst-label{font-size:.65rem;padding:4px 8px}
+ .game-grid .victory-panel{padding:14px 10px}
+ .game-grid .result-counts>div{padding:6px 8px}
+ .hand-cards{overscroll-behavior-x:contain}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .game-grid .burst-rays{display:none}
+ .game-grid .burst-medallion{width:44px;height:44px;font-size:1.35rem}
+}
+@media(prefers-reduced-motion:reduce){.reverse-rows,.result-loss .winner-icon{animation:none!important}}

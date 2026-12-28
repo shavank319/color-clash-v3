@@ -30,3 +30,10 @@ dist-ssr
 
 scores.json*
 *.sqlite*
+
+# Private operator backups and generated local builds
+backups/
+cc-backup-*/
+*-restore-test/
+*-Final.html
+*-V400.html

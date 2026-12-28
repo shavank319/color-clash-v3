@@ -1,0 +1,17 @@
+.hand-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;font-size:.75rem;color:var(--muted)}
+.hand-tools button{border:1px solid var(--line);border-radius:9px;background:var(--surface-raised);color:inherit;min-height:38px;min-width:38px;padding:5px 10px;cursor:pointer}
+.hand-tools button:disabled{opacity:.4;cursor:default}
+.hand-tools button:last-child{margin-left:auto}
+@media(max-width:700px){
+ .hand-tools button,.sort-control select{min-height:44px;min-width:44px}
+ .hand-heading{flex-wrap:wrap}
+ .match-talk,.reactions{min-width:0;max-width:100%}
+ .reactions{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+ .reactions button{flex-shrink:0}
+}
+@media(max-width:700px) and (max-height:650px){.game-shell .hand-panel{position:static}}
+@media(max-height:530px) and (orientation:landscape){
+ .game-shell .hand-cards .card-control{touch-action:pan-x pinch-zoom}
+ .game-shell .board-main>.rulebar,.game-shell .board-main>.battle-line,.game-shell .board-main>.flip-view{grid-column:1/-1}
+ .hand-tools button{min-height:44px;min-width:44px}
+}

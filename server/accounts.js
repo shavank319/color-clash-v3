@@ -13,7 +13,7 @@ if(!db.prepare("PRAGMA table_info(users)").all().some(c=>c.name==="coins"))db.ex
 const hash=k=>createHash('sha256').update(k).digest('hex')
 export function identify(key){
  if(typeof key!=="string"||!/^[a-f0-9]{48}$/.test(key))return null
- return db.prepare('SELECT handle FROM users WHERE digest=?').get(hash(key))?.handle||db.prepare('SELECT handle FROM login_keys WHERE digest=?').get(hash(key))?.handle
+ return db.prepare('SELECT handle FROM users WHERE digest=?').get(hash(key))?.handle||db.prepare('SELECT k.handle FROM login_keys k JOIN users u ON u.handle=k.handle WHERE k.digest=?').get(hash(key))?.handle
 }
 export function award(room){
  room.players.forEach((p,i)=>{
@@ -50,7 +50,8 @@ export function install(socket,{canDelete=()=>true,onDeleted=()=>{}}={}){
     if(!db.prepare("SELECT 1 FROM recovery WHERE handle=? AND digest=?").get(target,hash(req.code)))return fail("Recovery failed.")
     const key=randomBytes(24).toString("hex")
     db.exec("BEGIN IMMEDIATE")
-    try{db.prepare("UPDATE users SET digest=? WHERE handle=?").run(hash(key),target);db.prepare("DELETE FROM recovery WHERE handle=?").run(target);db.prepare("DELETE FROM login_keys WHERE handle=?").run(target);db.exec("COMMIT");for(const peer of online.get(target)||[])peer.disconnect(true)}catch(e){db.exec("ROLLBACK");throw e}
+    try{db.prepare("UPDATE users SET digest=? WHERE handle=?").run(hash(key),target);db.prepare("DELETE FROM recovery WHERE handle=?").run(target);db.prepare("DELETE FROM login_keys WHERE handle=?").run(target);db.exec("COMMIT")}catch(e){db.exec("ROLLBACK");throw e}
+    for(const peer of [...(online.get(target)||[])])peer.disconnect(true)
     return ack({ok:true,key})
    }
    if(!h)return fail("Enter a valid private access key.")

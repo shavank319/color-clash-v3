@@ -26,9 +26,18 @@ export function communityStore(db){
  CREATE TABLE IF NOT EXISTS bug_reports(id TEXT PRIMARY KEY,handle TEXT,body TEXT,created INTEGER);
  `)
  const events=eventStore(db)
- const get=(q,...args)=>db.prepare(q).get(...args)
- const all=(q,...args)=>db.prepare(q).all(...args)
- const run=(q,...args)=>db.prepare(q).run(...args)
+ // Cache prepared statements, not results: permissions and rewards always read
+ // current database state. Bound the cache to avoid unbounded memory.
+ const statements=new Map()
+ const prepare=q=>{
+  if(statements.has(q))return statements.get(q)
+  const stmt=db.prepare(q)
+  if(statements.size<128)statements.set(q,stmt)
+  return stmt
+ }
+ const get=(q,...args)=>prepare(q).get(...args)
+ const all=(q,...args)=>prepare(q).all(...args)
+ const run=(q,...args)=>prepare(q).run(...args)
  const exists=h=>!!get("SELECT 1 FROM users WHERE handle=?",h)
  const mutual=(a,b)=>!!get("SELECT 1 FROM links l JOIN links r ON r.sender=l.recipient AND r.recipient=l.sender WHERE l.sender=? AND l.recipient=?",a,b)
  const blocked=(a,b)=>!!get("SELECT 1 FROM blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)",a,b,b,a)
@@ -45,13 +54,13 @@ export function communityStore(db){
   const month=Date.UTC(new Date(day).getUTCFullYear(),new Date(day).getUTCMonth(),1)
   const season={wins:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND won=1 AND created>=?",h,month).n,games:get("SELECT COUNT(*) n FROM match_log WHERE handle=? AND created>=?",h,month).n,tiers:[{wins:15,coins:200},{wins:30,coins:300},{wins:50,coins:500}]}
   const club=members(h),clubOwner=club?get("SELECT owner FROM clubs WHERE name=?",club)?.owner:null
-  return {...user,isAdmin:!!process.env.ADMIN_HANDLES?.split(",").includes(h),event:events.view(h),clubOwner,clubRoster:club?all("SELECT m.handle,COALESCE(r.role,'member') role FROM members m LEFT JOIN club_roles r ON r.handle=m.handle WHERE m.club=? ORDER BY m.handle",club).map(m=>({...m,role:m.handle===clubOwner?"leader":m.role})):[],friendsRanking:all("SELECT u.handle,u.wins,u.xp FROM users u JOIN links l ON l.recipient=u.handle JOIN links r ON r.sender=u.handle AND r.recipient=l.sender WHERE l.sender=? ORDER BY u.wins DESC,u.xp DESC LIMIT 30",h).filter(u=>!blocked(h,u.handle)),collection:Object.fromEntries(all("SELECT kind,item FROM collection_equipped WHERE handle=?",h).map(r=>[r.kind,r.item])),missions,season,club:members(h),blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
+  return {...user,isAdmin:!!process.env.ADMIN_HANDLES?.split(",").includes(h),event:events.view(h),clubOwner,clubRoster:club?all("SELECT m.handle,COALESCE(r.role,'member') role FROM members m LEFT JOIN club_roles r ON r.handle=m.handle WHERE m.club=? ORDER BY m.handle",club).map(m=>({...m,role:m.handle===clubOwner?"leader":m.role})):[],friendsRanking:all("SELECT u.handle,u.wins,u.xp FROM users u JOIN links l ON l.recipient=u.handle JOIN links r ON r.sender=u.handle AND r.recipient=l.sender WHERE l.sender=? ORDER BY u.wins DESC,u.xp DESC LIMIT 30",h).filter(u=>!blocked(h,u.handle)),collection:Object.fromEntries(all("SELECT kind,item FROM collection_equipped WHERE handle=?",h).map(r=>[r.kind,r.item])),missions,season,club,blocked:all("SELECT target FROM blocks WHERE owner=?",h).map(x=>x.target),equipped:get("SELECT item FROM equipped WHERE handle=?",h)?.item||null,owned:all("SELECT item FROM inventory WHERE handle=?",h).map(x=>x.item),catalog,
    badges:all("SELECT period FROM rewards WHERE handle=? ORDER BY period",h).map(r=>r.period.split(":")[0]).filter((v,i,a)=>a.indexOf(v)===i),
    history:all("SELECT id,mode,won,created FROM match_log WHERE handle=? ORDER BY created DESC LIMIT 30",h),
    clubs:all("SELECT c.name,COUNT(m.handle) members,COALESCE(SUM((SELECT COUNT(*) FROM match_log l WHERE l.handle=m.handle AND l.won=1 AND l.created>=?)),0) wins FROM clubs c LEFT JOIN members m ON m.club=c.name GROUP BY c.name ORDER BY wins DESC,c.name LIMIT 30",week),
    direct:all("SELECT id,sender,recipient,body,created FROM direct_messages WHERE (sender=? OR recipient=?) AND created>=? ORDER BY created DESC LIMIT 40",h,h,Date.now()-30*86400000).filter(m=>!blocked(h,m.sender===h?m.recipient:m.sender)).reverse(),
    stats:all("SELECT mode,COUNT(*) games,SUM(won) wins FROM match_log WHERE handle=? GROUP BY mode",h),
-   messages:messages.filter(m=>!blocked(h,m.from)&&(m.channel==="global"||m.channel==="club:"+members(h))).slice(-40)}
+   messages:messages.filter(m=>!blocked(h,m.from)&&(m.channel==="global"||m.channel==="club:"+club)).slice(-40)}
  }
  function record(room){
   const now=Date.now()
@@ -73,7 +82,7 @@ export function communityStore(db){
   db.exec("COMMIT")}catch(e){db.exec("ROLLBACK");throw e}
   replay.record(room)
  }
- function install(io,socket){
+ function install(io,socket,{onBlockChange=()=>{}}={}){
   const h=socket.data.handle
   socket.on("community",(req,ack)=>{
    if(typeof ack!=="function")return
@@ -104,6 +113,8 @@ export function communityStore(db){
      if(!exists(target)||target===h)return fail("Choose another player.")
      if(action==="block"){run("INSERT OR IGNORE INTO blocks VALUES(?,?)",h,target);run("DELETE FROM links WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)",h,target,target,h)}
      else run("DELETE FROM blocks WHERE owner=? AND target=?",h,target)
+     onBlockChange(h,target,action)
+     for(const peer of io.sockets.sockets.values())if([h,target].includes(peer.data.handle)){peer.emit("friendChange");peer.emit("communityMessage",{private:true})}
     }
     if(action==="bug"){
      const body=clean(req.reason)

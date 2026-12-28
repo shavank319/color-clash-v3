@@ -1,13 +1,18 @@
 // Original procedural audio. No samples, external URLs, or copyrighted melodies.
 // Frequencies, envelopes and timings are deliberately short and gentle.
-export const SOUND_KINDS = ["click","play","draw","turn","tick","timeout","skip","reverse","draw2","wild4","wild","uno","catch","start","win","lose","join","invalid","pulse","shield","mystery","wave"];
+export const SOUND_KINDS = ["click","play","draw","turn","tick","timeout","skip","reverse","draw2","wild4","wild","uno","catch","start","win","lose","join","invalid","pulse","shield","mystery","wave","flip","eclipse","swap","shadow","surge","blast","nova","rush","twin","energy","crown","reality","fusion","relay","lock","storm"];
 const clamp = n => Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
 export function createSoundEngine(Context) {
   let ctx, effects, noise, disposed = false;
-  let prefs = {sound:true,sfxVolume:.65,music:false,musicVolume:.24};
+  let prefs = {sound:true,sfxVolume:.65,music:false,musicVolume:.24,voiceActive:false};
   let visible = true;
   const voices = new Set();
   function hold(node) {
+    // Bound simultaneous oscillators/noise bursts when fast moves overlap.
+    while(voices.size>=48){
+      const oldest=voices.values().next().value;voices.delete(oldest);
+      try{oldest.stop()}catch{}
+    }
     voices.add(node);
     node.onended=()=>{voices.delete(node);try{node.disconnect()}catch{/* already disconnected */}};
   }
@@ -42,7 +47,7 @@ export function createSoundEngine(Context) {
   }
   function configure(next, isVisible=visible) {
     prefs={...prefs,...next};visible=isVisible;
-    volume(effects,prefs.sound&&visible?prefs.sfxVolume:0);
+    volume(effects,prefs.sound&&visible?prefs.sfxVolume*(prefs.voiceActive?.42:1):0);
   }
   async function unlock() {
     if(disposed||!Context)return false;
@@ -88,6 +93,22 @@ export function createSoundEngine(Context) {
       case "shield": swish(t,.2,1000,.08);n(290,175,.24,.12,0,"sine");break;
       case "mystery": n(444,780,.12,.08);n(690,400,.15,.07,.12);break;
       case "wave": swish(t,.3,1100,.11);n(180,55,.28,.13,0,"sawtooth");break;
+      case "flip": swish(t,.26,4200,.12);n(520,170,.24,.07);n(170,780,.22,.08,.12);break;
+      case "eclipse": n(330,660,.23,.085,0,"sine");n(495,990,.26,.07,.10,"sine");break;
+      case "swap": swish(t,.12,2500,.09);n(350,700,.18,.08);n(700,350,.18,.08,.11);break;
+      case "shadow": [0,.10,.20].forEach((d,i)=>n(230-i*30,72,.16,.10,d));break;
+      case "surge": [0,.09,.18].forEach((d,i)=>n(360+i*90,120,.13,.095,d));break;
+      case "blast": swish(t,.23,3200,.12);[0,.08,.16,.24,.32].forEach((d,i)=>n(220-i*20,62,.14,.08,d));break;
+      case "nova": swish(t,.35,4800,.11);n(180,48,.34,.12);[0,.08,.16,.24,.32,.40,.48,.56].forEach((d,i)=>n(350-i*25,70,.10,.065,d));break;
+      case "rush": swish(t,.14,2800,.08);[440,660,900].forEach((f,i)=>n(f,f*1.06,.11,.075,i*.05));break;
+      case "twin": n(520,520,.12,.08);n(520,780,.17,.075,.13);break;
+      case "energy": n(130,480,.24,.1,0,"sine");n(480,980,.18,.075,.17);break;
+      case "crown": [392,523,659,784].forEach((f,i)=>n(f,f,.25,.065,i*.075,"sine"));break;
+      case "reality": n(420,185,.18,.08);n(185,620,.24,.08,.14);swish(t,.16,1700,.065);break;
+      case "fusion": n(294,440,.17,.075);n(370,440,.17,.075);n(659,780,.21,.08,.13);break;
+      case "relay": n(280,520,.12,.075);n(520,280,.15,.075,.11);break;
+      case "lock": n(490,620,.11,.07);n(620,740,.12,.07,.08);break;
+      case "storm": swish(t,.25,1300,.10,false);n(160,58,.28,.09,0,"sine");n(360,900,.18,.07,.13);break;
       case "invalid": n(240,180,.09,.07,0,"sine");break;
     }
     return true;

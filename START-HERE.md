@@ -10,3 +10,24 @@
 9. Optional Google linkage and device preferences are under Account & friends. Settings include holographic cards and English/Hindi tutorials and announcements.
 10. Try password rooms, host controls, local resume, color symbols, PTT and privacy export. Never delete your real account for a test.
 11. Read TEST_RESULTS and FEATURES for limitations. Test on separate devices before public release.
+
+## Beta 03 — Phone and PC on the same Wi-Fi
+See BETA-FIX-03.md for the new opt-in LAN test, results and limitations. In PowerShell run npm ci --include=dev, npm run build, then npm run local:lan. Keep the terminal open and use the printed LAN URL on your phone. Use only a trusted private network and guest names; do not expose this HTTP server publicly.
+
+## Beta 04 — Chat and voice
+See BETA-FIX-04.md for account, room-chat and microphone test instructions. Voice is opt-in and requires HTTPS or localhost; account-block and report controls are available for registered players. LAN HTTP supports chat but not mobile microphone use.
+
+## Beta 05 — Visual effects and audio
+See BETA-FIX-05.md for power effects, graphics quality, original music, audio feedback, win/lose presentation and actual test results. Use the same launcher and check the new effects on PC and mobile before deployment.
+
+## Beta 06 — Speed and server performance
+See BETA-FIX-06.md for local benchmark results, optimized downloads, conditional match synchronization, and hosting limitations. Use the same launcher, and keep the existing database and accounts backed up. No deployment or repository update has been performed.
+
+## Beta 07 — Account security and anti-cheat
+See BETA-FIX-07.md. The current client and server must be upgraded together; reload any old tabs before playing. Match/turn/event IDs are mandatory for server gameplay actions, and room/account attempts have bounded rate limits. Keep your previous database and recovery keys backed up. No production or GitHub changes were made.
+
+## Beta 08 — Gameplay balancing and mobile hands
+See BETA-FIX-08.md for the complete results. Large hands now have paging, playable-first sorting and a Find playable shortcut. Rematches rotate the nominal first seat, and strategic bots account for more mode-specific effects. Test the mobile landscape swipe and tap controls on your actual phone; physical-device testing was not available here.
+
+## Beta 09 — Release preparation
+Open RELEASE-GUIDE.md for local testing, safe GitHub upload, Render staging, backups and rollback. The build version is 400.1.1. Production is unchanged. Do not merge until the acceptance checklist is complete.

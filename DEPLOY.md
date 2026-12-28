@@ -1,3 +1,5 @@
+> Current release: **400.1.1 / Beta Fix 09**. Follow RELEASE-GUIDE.md first; the historical instructions below are not the current release checklist.
+
 # V300 staging and rollout instructions
 
 This ZIP is a development candidate. Do not merge or deploy until independent review and staging verification. Create a separate staging service or run locally. Preserve the production URL, persistent disk (ACCOUNT_DB, SCORE_FILE, ROOM_RECOVERY_KEY), credentials, existing environment and Render settings. Backup and verify restore before replacing source. V300 adds one additive SQLite table for collection equips; existing account/reward tables remain unchanged. No database is included in this ZIP. The historical V200 instructions below are retained for context: use the V300 branch instead of V200. Do not replace the production disk with a fresh database.

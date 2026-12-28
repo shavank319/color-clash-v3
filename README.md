@@ -1,4 +1,4 @@
-# Color Clash Final — development candidate (400.1.0)
+# Color Clash — Beta Fix 09 release candidate (400.1.1)
 Final integration cycle based on verified V400. Nineteen original Color Clash game modes, accounts, 15-second default timer, room creation and joins, Dimension Flip outward faces and unlimited hand size, chat and opt-in voice preserved.
 
 ## Final completion changes
@@ -44,3 +44,6 @@ On other platforms: run npm ci --include=dev, npm run build, npm run local. Use 
 Read FEATURES.md and TEST_RESULTS.txt before deployment. Existing earlier roadmap coverage in FEATURES-V21-V60.md and FEATURES-V61-V100.md. Read DEPLOY.md for the existing Render service. This archive does not deploy the live service. Review the V400 draft pull request and test on a staging checkout before merging.
 
 The QR encoder in server/qr is vendored from qrcode-terminal with notices. Existing original music retained. No paid random rewards or real-money purchases.
+
+
+For the current release, use RELEASE-GUIDE.md before uploading or deploying. Historical guides below are retained for context.

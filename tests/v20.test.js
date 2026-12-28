@@ -113,14 +113,14 @@ test('Two players complete a private cup, vote and start a fresh series',{timeou
      const v=views[views[0].currentPlayer]
      const card=v.myHand.find(c=>canPlay(c,v.myHand,v.top,v.currentColor,v))
      if(turns%25===0)await new Promise(r=>setTimeout(r,1050))
-     views=await frames(()=>card?ask(clients[v.seat],'playCard',{cardId:card.id,color:'red'}):ask(clients[v.seat],'drawCard'))
+     views=await frames(()=>card?ask(clients[v.seat],'playCard',{cardId:card.id,color:'red',matchId:v.matchId,turnNumber:v.turnNumber}):ask(clients[v.seat],'drawCard',{matchId:v.matchId,turnNumber:v.turnNumber}))
    }
    assert.equal(lobby.cup.round,round)
    assert.equal(lobby.cup.wins.reduce((x,y)=>x+y,0),round)
    const won=lobby.cup.champion!=null
    await new Promise(r=>setTimeout(r,1050))
-   await ask(a,'vote')
-   views=await frames(()=>ask(b,'vote'))
+   await ask(a,'vote',{matchId:views[0].matchId})
+   views=await frames(()=>ask(b,'vote',{matchId:views[0].matchId}))
    if(won){
     assert.equal(lobby.cup.round,0)
     assert.equal(lobby.cup.champion,null)

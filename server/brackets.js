@@ -28,10 +28,12 @@ export function bracketManager(io,{available,launch,db,now=Date.now}){
    if(action==='list')return ack({ok:true,events:[...events.values()].filter(b=>!b.champion).slice(0,30).map(view)})
    if(action==='create'){
     if(events.size>=50||[...events.values()].some(b=>b.owner===h&&!b.champion))return fail('Finish your existing competition first.')
-    const raw=Number(data.starts),starts=Number.isFinite(raw)?Math.max(now(),raw):now()
+    const asNumber=v=>typeof v==="number"||typeof v==="string"&&v.trim()?Number(v):NaN
+    const raw=asNumber(data.starts),starts=Number.isFinite(raw)?Math.max(now(),raw):now()
+    const capacity=asNumber(data.capacity)
     if(starts>now()+7*86400000)return fail('Choose a time in the next seven days.')
     let code;do{code=randomBytes(3).toString('hex').toUpperCase()}while(events.has(code))
-    const b={code,owner:h,mode:modes.includes(data.mode)&&!teamMode(data.mode)?data.mode:'Classic',starts,capacity:[4,8,16,32].includes(Number(data.capacity))?Number(data.capacity):4,expires:starts+86400000,entrants:[h],matches:[],champion:null}
+    const b={code,owner:h,mode:modes.includes(data.mode)&&!teamMode(data.mode)?data.mode:'Classic',starts,capacity:[4,8,16,32].includes(capacity)?capacity:4,expires:starts+86400000,entrants:[h],matches:[],champion:null}
     events.set(code,b);persist();return ack({ok:true,event:view(b)})
    }
    const b=events.get(typeof data?.code==='string'?data.code.toUpperCase():'')

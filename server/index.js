@@ -1,10 +1,12 @@
+import {VERSION} from "./version.js"
+import {validatePacket,normalizeAuth,windowLimiter,turnMatches,eventMatches} from "./request-security.js"
 import {createParties} from "./parties.js"
 import {passwordRecordAsync,checkPasswordAsync} from "./room-security.js"
 import {roomRecovery} from "./room-recovery.js"
 import {bracketManager} from "./brackets.js"
 import {capture} from "./replays.js"
 import {normalizeRules} from "../src/game/rules.js"
-import {installComms,exitVoice} from "./comms.js"
+import {installComms,exitVoice,refreshVoiceRoster,mayCommunicate} from "./comms.js"
 import {newCup,finishRound} from "./cup.js"
 import {googleAuth} from "./google.js"
 import {communityStore} from "./community.js"
@@ -21,7 +23,7 @@ import {spawn} from "node:child_process";
 import {randomUUID,randomInt} from "node:crypto";
 import {serve} from "./serve.js";
 import { createServer } from "http";
-import { readFileSync, writeFileSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { Server } from "socket.io";
 import {
   createGame,
@@ -47,6 +49,7 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // Every open room, keyed by its code.
 const rooms = new Map();
 const passwordAttempts=new Map(),passwordCreates=new Map();
+const sensitiveNetwork=windowLimiter({maxKeys:4096});
 const checkpoints=roomRecovery(db,process.env.ROOM_RECOVERY_KEY);
 function checkpoint(room){try{checkpoints.save(room)}catch{console.error("Room checkpoint failed")}}
 function forget(code){try{checkpoints.remove(code)}catch{console.error("Checkpoint removal failed")}}
@@ -74,7 +77,8 @@ function rate(room,winner){
 }
 function begin(room){
   room.scoreRecorded=false;room.rated=false;room.matchId=randomUUID();room.votes=new Set();
-  room.replay=[];room.game=createGame(room.players.length,room.size||7,room.mode,room.rules);
+  const starter=room.game?((room.game.starter??0)+1)%room.players.length:0;
+  room.replay=[];room.game=createGame(room.players.length,room.size||7,room.mode,room.rules,starter);
   sendRoomUpdate(io,room,false);afterMove(io,room,true);
 }
 function seatPlayer(socket,name){
@@ -83,7 +87,7 @@ function seatPlayer(socket,name){
   const choice=socket.handshake.auth.avatar
   const avatar=["🐯","🦊","🐼","👾","🦉","🦁","🐳","🐸","🦄","🐙","🦋","🦖"].includes(choice)?choice:null
   const cosmetics=socket.data.handle?Object.fromEntries(db.prepare("SELECT kind,item FROM collection_equipped WHERE handle=? AND kind IN ('avatar','frame','title','badge')").all(socket.data.handle).map(r=>[r.kind,r.item])):{};
-  return {id:socket.id,avatar,cosmetics,name:socket.data.handle||cleanName(name),handle:socket.data.handle,token,identity:identityOf(socket)};
+  return {id:socket.id,commsId:randomUUID(),avatar,cosmetics,name:socket.data.handle||cleanName(name),handle:socket.data.handle,token,identity:identityOf(socket)};
 }
 const partyManager=createParties({
  db,clubOf:h=>db.prepare("SELECT club FROM members WHERE handle=?").get(h)?.club,
@@ -108,7 +112,7 @@ const partyManager=createParties({
 function queueFor(socket,data,ack){
   if(queue.size>=500)return reply(ack,{ok:false,error:"Queue is busy. Try again shortly."});
   if(currentRoom(socket)||queue.has(socket.id))return reply(ack,{ok:false,error:"Already in a room or queue."});
-  const mode=deckOf(data),team=teamMode(mode),ranked=!!data?.ranked,identity=identityOf(socket);
+  const mode=deckOf(data),team=teamMode(mode),ranked=data?.ranked===true,identity=identityOf(socket);
   if(ranked&&!socket.data.handle&&(typeof identity!=="string"||!/^[a-f0-9]{32}$/.test(identity)))return reply(ack,{ok:false,error:"Ranked requires a browser profile."});
   const rating=id=>ladder.get(team?"team:"+id:id)?.rating??1000;
   const peers=[],seen=new Set([identity])
@@ -181,6 +185,7 @@ function makeRoomCode() {
 function cleanName(name) {
   return (
     String(typeof name==="string"?name:"")
+      .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu," ")
       .trim()
       .slice(0, MAX_NAME_LENGTH) || "Player"
   );
@@ -216,9 +221,9 @@ function seatOf(room, socketId) {
 // The room information that every player in the room receives.
 function roomView(room) {
   return {
-    locked:!!room.lock,recovering:!!room.recovering,rules:room.rules||{},bracket:!!room.bracket,cup:room.cup||null,mode:room.mode,seconds:room.seconds??15,size:room.size||7,listed:!!room.listed,code: room.code,ranked:!!room.ranked,quick:!!room.quick,votes:[...(room.votes||[])],
+    playing:!!room.game,locked:!!room.lock,recovering:!!room.recovering,rules:room.rules||{},bracket:!!room.bracket,cup:room.cup||null,mode:room.mode,seconds:room.seconds??15,size:room.size||7,listed:!!room.listed,code: room.code,ranked:!!room.ranked,quick:!!room.quick,votes:[...(room.votes||[])],
     players: room.players.map((p, seat) => ({
-      id: p.id,
+      id: p.id,commsId:p.commsId||p.id,registered:!!p.handle,
       seat,ready:p.ready!==false,offline:!!p.away,bot:!!p.bot,chatMuted:!!p.chatMuted,
       avatar:p.avatar,cosmetics:p.cosmetics,name: p.name,
       isHost: p.id === room.hostId,
@@ -245,7 +250,8 @@ function sharedGameView(room) {
   return {
     recovering:!!room.recovering,customRules:game.rules,usedCounter:game.usedCounter,mode:game.mode,energy:game.energy,crowns:game.crowns,plays:game.plays,waves:game.waves,dark:game.dark,debt:game.debt,limit:game.limit,out:game.out,
     avatars:room.players.map(p=>p.avatar),names: room.players.map((p,i) => teamMode(room.mode)?(i%2?"B · ":"A · ")+p.name:p.name),
-    matchId:room.matchId, ranked:!!room.ranked,
+    matchId:room.matchId,stateVersion:room.stateVersion??0, ranked:!!room.ranked,
+    starter:game.starter??0,
     handCounts: game.hands.map((h) => h.length),
     top: game.discardPile[game.discardPile.length - 1],
     drawCount: game.drawPile.length,
@@ -269,6 +275,7 @@ function gameViewFor(room,seat,shared=sharedGameView(room),backs=null){
 
 // Build public fields and outward faces once; send only to connected seats.
 function sendGameState(io,room){
+ room.stateVersion=(room.stateVersion??0)+1
  const shared=sharedGameView(room),watchers=io.sockets.adapter.rooms.get("watch-"+room.code);
  if(watchers?.size)io.to("watch-"+room.code).emit("gameState",gameViewFor(room,-1,shared))
  const backs=room.game.mode==="Dimension Flip"?room.game.hands.map(hand=>hand.map(({back:{color,type,value}})=>({color,type,value}))):null
@@ -351,7 +358,7 @@ function leaveCurrentRoom(io, socket) {
 
   const leaver = room.players.find((p) => p.id === socket.id);
   if(!leaver)return;
-  exitVoice(io,room,socket.id);
+  exitVoice(io,room,socket.id,community.blocked);
   clearTimeout(leaver.timer);
   if(room.rules?.continueWithBots&&!room.ranked&&!room.cup&&room.game?.winner===null&&room.players.some(p=>p!==leaver&&!p.away)){
     leaver.id="bot-"+randomUUID();leaver.bot=true;leaver.away=true;leaver.handle=null;leaver.token=null;room.botAssisted=true;
@@ -371,13 +378,13 @@ function leaveCurrentRoom(io, socket) {
     for(const id of io.sockets.adapter.rooms.get("watch-"+code)||[]){
       const watcher=io.sockets.sockets.get(id);if(watcher)leaveCurrentRoom(io,watcher);
     }
-    console.log(`Room ${code} closed`);
+    if(process.env.DEBUG_GAME==="1")console.log(`Room ${code} closed`);
     return;
   }
 
   // If the host left, the next player in the list becomes host.
   if (room.hostId === socket.id) {
-    room.hostId = room.players[0].id;
+    room.hostId = (room.players.find(p=>!p.away&&!p.bot)||room.players[0]).id;
   }
 
   clearGame(
@@ -401,9 +408,13 @@ function checkTurn(room, socket) {
 const auth=googleAuth(db,process.env,fetch,identify)
 const httpServer = createServer(async(req,res)=>{
  res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("X-Frame-Options","DENY");res.setHeader("Referrer-Policy","same-origin");
- if(req.url==="/health/details"&&req.method==="GET"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify({status:"ok",version:"400.1.0",uptimeSeconds:Math.floor(process.uptime()),region:process.env.SERVER_REGION||"local"}));return}
+ if(req.url==="/ready"&&req.method==="GET"){
+  let ready=false;try{ready=existsSync("dist/index.html")&&existsSync("dist/sw.js")&&db.prepare("SELECT 1 AS ok").get().ok===1}catch{/* not ready */}
+  res.writeHead(ready?200:503,{"Content-Type":"application/json","Cache-Control":"no-store","X-Color-Clash-Version":VERSION});res.end(JSON.stringify({status:ready?"ready":"not-ready",version:VERSION}));return
+ }
+ if(req.url==="/health/details"&&req.method==="GET"){res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify({status:"ok",version:VERSION,uptimeSeconds:Math.floor(process.uptime()),region:process.env.SERVER_REGION||"local"}));return}
  if(req.url.length>4096){res.writeHead(414);res.end();return}
- try{if(!await auth(req,res))serve(req,res)}catch{if(!res.headersSent)res.writeHead(500);res.end("Request failed")}
+ try{if(!await auth(req,res))await serve(req,res)}catch{if(!res.headersSent)res.writeHead(500);res.end("Request failed")}
 });
 
 const io = new Server(httpServer, {
@@ -419,6 +430,7 @@ const brackets=bracketManager(io,{db,available:s=>!s.data.passwordBusy&&!current
 }});
 
 for(const room of checkpoints.load()){
+ room.players.forEach(p=>{p.commsId??=randomUUID()});
  rooms.set(room.code,room)
  room.recoveryTimer=setTimeout(()=>{
   if(!room.recovering||rooms.get(room.code)!==room)return;
@@ -426,16 +438,25 @@ for(const room of checkpoints.load()){
   for(const peer of io.sockets.sockets.values())if(peer.data.roomCode===room.code){peer.leave(room.code);peer.data.roomCode=null;peer.emit("closed")}
  },120000)
 }
+io.use((socket,next)=>{socket.handshake.auth=normalizeAuth(socket.handshake.auth);next()});
 io.on("connection", (socket) => {
-  console.log(`Connected: ${socket.id}`);
+  if(process.env.DEBUG_GAME==="1")console.log(`Connected: ${socket.id}`);
 
   let packets=0,signals=0,windowStart=Date.now();
+  const sensitiveSocket=windowLimiter({maxKeys:8});
   socket.use(([_event,...args],next)=>{
     if(typeof _event!=="string"||socket.data.deleted)return;
     if(socket.data.passwordBusy&&["createRoom","joinRoom","watch","leaveRoom","resumeSeat","findMatch"].includes(_event))return reply(args.at(-1),{ok:false,error:"Please wait for room password verification."});
     if(socket.data.handle&&community.banned(socket.data.handle)){socket.disconnect(true);return}
     if(Date.now()-windowStart>1000){signals=packets=0;windowStart=Date.now()}
     if(_event==="voiceSignal"?++signals>120:++packets>35)return reply(args.at(-1),{ok:false,error:"Slow down."});
+    const packet=validatePacket(_event,args);
+    if(!packet.ok)return reply(packet.ack,{ok:false,error:"Invalid request."});
+    const sensitive=_event==="account"&&["register","recover"].includes(packet.payload.action)?packet.payload.action:["joinRoom","watch"].includes(_event)?"roomLookup":null;
+    if(sensitive){
+      const [local,network]=sensitive==="roomLookup"?[15,120]:sensitive==="recover"?[5,30]:[5,60];
+      if(!sensitiveSocket(sensitive,local,60000)||!sensitiveNetwork(sensitive+":"+socket.handshake.address,network,60000))return reply(packet.ack,{ok:false,error:"Too many attempts. Please wait a minute."});
+    }
     next();
   });
   install(socket,{canDelete:h=>![...io.sockets.sockets.values()].some(s=>s.data.handle===h&&(currentRoom(s)||queue.has(s.id))) && ![...rooms.values()].some(r=>r.players.some(p=>p.handle===h)),onDeleted:h=>{
@@ -444,13 +465,18 @@ io.on("connection", (socket) => {
     try{if(scoreFile){writeFileSync(scoreFile+".tmp",JSON.stringify([...scores.values()]),{mode:0o600});renameSync(scoreFile+".tmp",scoreFile)}if(ladderPath){writeFileSync(ladderPath+".tmp",JSON.stringify([...ladder]),{mode:0o600});renameSync(ladderPath+".tmp",ladderPath)}}catch{console.error("Privacy leaderboard update failed")}
   }});
   if(socket.data.handle&&community.banned(socket.data.handle)){socket.disconnect(true);return}
-  social(socket,currentRoom);community.install(io,socket);brackets.install(socket);
-  installComms(io,socket,currentRoom);
+  social(socket,currentRoom);community.install(io,socket,{onBlockChange:(a,b,action)=>{
+    for(const r of rooms.values()){
+      if(!r.players.some(p=>p.handle===a)||!r.players.some(p=>p.handle===b))continue;
+      refreshVoiceRoster(io,r,community.blocked);
+    }
+  }});brackets.install(socket);
+  installComms(io,socket,currentRoom,{blocked:community.blocked});
   socket.on("party",(req,ack)=>{if(typeof ack!=="function")return;if(!socket.data.handle)return reply(ack,{ok:false,error:"Sign in first."});reply(ack,partyManager.action(socket.data.handle,req||{}))});
   socket.on("publicRooms",(_,ack)=>{
     const open=[],watching=[]
     for(const r of rooms.values()){
-      if(r.listed&&!r.lock&&!r.recovering&&!r.game&&r.players.length<(teamMode(r.mode)?6:MAX_PLAYERS)&&open.length<20)open.push({code:r.code,mode:r.mode,count:r.players.length,cup:r.cup?.target||0})
+      if(r.listed&&!r.lock&&!r.recovering&&!r.game&&r.players.length<(teamMode(r.mode)?6:MAX_PLAYERS)&&open.length<20)open.push({code:r.code,mode:r.mode,count:r.players.length,capacity:teamMode(r.mode)?6:MAX_PLAYERS,cup:r.cup?.target||0})
       if(r.listed&&!r.lock&&!r.recovering&&r.game&&!r.cup&&watching.length<20)watching.push({code:r.code,mode:r.mode,count:r.players.length})
       if(open.length>=20&&watching.length>=20)break
     }
@@ -483,28 +509,69 @@ io.on("connection", (socket) => {
   socket.on("pingGame",(_,ack)=>reply(ack,{ok:true,serverTime:Date.now(),region:process.env.SERVER_REGION||"local",rooms:rooms.size}));
   socket.on("findMatch",(data,ack)=>{if(!passwordPending(socket,ack))queueFor(socket,data,ack)});
   socket.on("cancelSearch",(_,ack)=>{queue.delete(socket.id);reply(ack,{ok:true})});
+  function syncSeat(room,known=null){
+    socket.emit("roomUpdate",roomView(room));
+    if(!room.game)return false;
+    const seat=socket.data.watching?-1:seatOf(room,socket.id);
+    // Optional hint: omit the full private snapshot only if the client already
+    // holds this exact match, seat, broadcast revision and clock state.
+    if(known&&known.matchId===room.matchId&&known.seat===seat&&known.stateVersion===(room.stateVersion??0)&&known.turnDeadline===room.turnDeadline&&known.recovering===!!room.recovering)return true;
+    socket.emit("gameState",gameViewFor(room,seat));return false;
+  }
+  socket.on("syncRoom",(known,ack)=>{
+    const room=currentRoom(socket);
+    if(!room||(!socket.data.watching&&seatOf(room,socket.id)<0))return reply(ack,{ok:false,error:"No room to synchronize."});
+    expireIfDue(io,room);
+    const unchanged=syncSeat(room,known);reply(ack,{ok:true,unchanged});
+  });
   socket.on("resumeSeat",(token,ack)=>{
     if(passwordPending(socket,ack))return;
-    if(!queue.has(socket.id)&&!currentRoom(socket)&&typeof token==="string"&&token.length===36)for(const room of rooms.values()){
-      const p=room.players.find(x=>x.token===token&&x.away);
+    const existing=currentRoom(socket);
+    // Retry after a lost ACK: never create a second seat.
+    if(existing&&!socket.data.watching){
+      const p=existing.players.find(x=>x.id===socket.id);
+      if(typeof token==="string"&&p&&(p.token===token||p.resumeFrom===token)){
+        socket.emit("ticket",p.token);syncSeat(existing);return reply(ack,{ok:true});
+      }
+    }
+    if(!queue.has(socket.id)&&!existing&&typeof token==="string"&&token.length===36)for(const room of rooms.values()){
+      const p=room.players.find(x=>x.token===token);
       if(!p||p.handle!==socket.data.handle)continue;
-      clearTimeout(p.timer);p.away=false;cover(room);
+      // A live-looking socket may actually be a stalled mobile connection.
+      // Only a matching authenticated account/browser identity with the private
+      // ticket can replace it. Legacy away-seat recovery still uses the ticket.
+      if(!p.away){
+        const identity=identityOf(socket);
+        if(!identity||p.identity!==identity||socket.handshake.auth.recover!==true)continue;
+        const old=io.sockets.sockets.get(p.id);
+        if(old){
+          if(old.handshake.auth.recover!==true)continue;
+          exitVoice(io,room,old.id,community.blocked);
+          old.data.roomCode=null;old.leave(room.code);old.emit("seatReplaced");old.disconnect(true);
+        }
+      }
+      clearTimeout(p.timer);p.away=false;
       if(room.hostId===p.id)room.hostId=socket.id;
       p.id=socket.id;socket.data.roomCode=room.code;socket.join(room.code);
-      p.token=randomUUID();socket.emit("ticket",p.token);
-      if(room.recovering&&room.players.every(p=>!p.away)){clearTimeout(room.recoveryTimer);room.recovering=false;if(room.game)startTurnClock(io,room)}
+      p.resumeFrom=token;p.token=randomUUID();socket.emit("ticket",p.token);
+      const restored=room.recovering&&room.players.every(p=>!p.away);
+      if(restored){clearTimeout(room.recoveryTimer);room.recovering=false;if(room.game)startTurnClock(io,room)}
+      else cover(room);
       reply(ack,{ok:true});sendRoomUpdate(io,room);
-      if(room.game)sendGameState(io,room);
+      if(room.game){
+        if(restored)sendGameState(io,room);
+        else socket.emit("gameState",gameViewFor(room,seatOf(room,socket.id)));
+      }
       return;
     }
-    reply(ack,{ok:false,error:"Seat expired."});
+    reply(ack,{ok:false,error:"Seat expired.",code:"SEAT_EXPIRED"});
   });
   socket.on("watch",async(data,ack)=>{
     if(passwordPending(socket,ack))return;
     const room=rooms.get(String(typeof data?.code==="string"?data.code:"").toUpperCase());
     if(!room||room.quick||room.cup||room.recovering||currentRoom(socket)||(io.sockets.adapter.rooms.get("watch-"+room.code)?.size||0)>=30)return reply(ack,{ok:false,error:"Room unavailable."});
     if(room.lock&&!await roomPassword(socket,room,data?.password))return reply(ack,{ok:false,error:"Incorrect room password or retry too quickly."});
-    if(!socket.connected||socket.data.deleted)return;
+    if(!socket.connected||socket.data.deleted||socket.data.handle&&community.banned(socket.data.handle))return;
     if(rooms.get(room.code)!==room||room.recovering||currentRoom(socket)||(io.sockets.adapter.rooms.get("watch-"+room.code)?.size||0)>=30)return reply(ack,{ok:false,error:"Room unavailable."});
     queue.delete(socket.id);socket.join(room.code);socket.join("watch-"+room.code);
     socket.data.roomCode=room.code;socket.data.watching=true;
@@ -514,13 +581,19 @@ io.on("connection", (socket) => {
   socket.on("react",(emoji,ack)=>{
     const room=currentRoom(socket),p=room?.players.find(x=>x.id===socket.id);
     if(!p||!["👏","🔥","😂","😮","💚","Good game!","Nice move!","One more?","⚡","🤝","🎯","Well played!",...emotes].includes(emoji)||Date.now()-(p.lastReaction||0)<1200)return reply(ack,{ok:false,error:"Please wait before reacting."});
-    p.lastReaction=Date.now();io.to(room.code).emit("reaction",{name:p.name,emoji});reply(ack,{ok:true});
+    p.lastReaction=Date.now();
+    for(const id of io.sockets.adapter.rooms.get(room.code)||[]){
+      const peer=io.sockets.sockets.get(id);
+      if(peer&&mayCommunicate(p,peer.data,community.blocked))peer.emit("reaction",{name:p.name,emoji,from:p.commsId||p.id,code:room.code});
+    }
+    reply(ack,{ok:true});
   });
-  socket.on("vote",(_,ack)=>{
+  socket.on("vote",(data,ack)=>{
     const room=currentRoom(socket),seat=room?seatOf(room,socket.id):-1;
     if(room?.recovering)return reply(ack,{ok:false,error:"Room is restoring."});
     if(room?.bracket)return reply(ack,{ok:false,error:"Return to the competition for the next round."});
     if(seat<0||room.game?.winner==null||room.players.some(p=>p.away&&!p.bot))return reply(ack,{ok:false,error:"Wait for the other players."});
+    if(data.matchId!==room.matchId)return reply(ack,{ok:false,error:"Match ended. Refresh the game."});
     room.votes.add(seat);room.players.forEach((p,i)=>{if(p.bot)room.votes.add(i)});reply(ack,{ok:true});
     if(room.votes.size===room.players.length){if(room.cup?.champion!=null)room.cup=newCup(room.cup.target);begin(room)}else sendRoomUpdate(io,room);
   });
@@ -564,7 +637,7 @@ io.on("connection", (socket) => {
     socket.join(code);
     socket.data.roomCode = code;
 
-    console.log(`Room ${code} created`);
+    if(process.env.DEBUG_GAME==="1")console.log(`Room ${code} created`);
     reply(ack, { ok: true, code });
     sendRoomUpdate(io, room);
   });
@@ -581,10 +654,12 @@ io.on("connection", (socket) => {
     }
     if(room.quick||room.recovering)return reply(ack,{ok:false,error:"Room currently unavailable."});
     if (socket.data.roomCode === code&&!socket.data.watching) {
-      return reply(ack, { ok: true, code }); // already in this room
+      socket.emit("roomUpdate",roomView(room));
+      if(room.game)socket.emit("gameState",gameViewFor(room,seatOf(room,socket.id)));
+      return reply(ack, { ok: true, code }); // idempotent membership refresh
     }
     if(room.lock&&!await roomPassword(socket,room,data?.password))return reply(ack,{ok:false,error:"Incorrect room password or retry too quickly."});
-    if(!socket.connected||socket.data.deleted)return;
+    if(!socket.connected||socket.data.deleted||socket.data.handle&&community.banned(socket.data.handle))return;
     if(rooms.get(code)!==room||room.quick||room.recovering)return reply(ack,{ok:false,error:"Room currently unavailable."});
     if (room.game && room.game.winner === null) {
       return reply(ack, {
@@ -605,7 +680,7 @@ io.on("connection", (socket) => {
     socket.join(code);
     socket.data.roomCode = code;
 
-    console.log(`${socket.id} joined room ${code}`);
+    if(process.env.DEBUG_GAME==="1")console.log(`${socket.id} joined room ${code}`);
     reply(ack, { ok: true, code });
     sendRoomUpdate(io, room);
   });
@@ -647,8 +722,7 @@ io.on("connection", (socket) => {
     const problem = checkTurn(room, socket);
     if (problem) return reply(ack, { ok: false, error: problem });
 
-    if (data?.matchId!=null&&data.matchId!==room.matchId)return reply(ack,{ok:false,error:"Match ended."});
-    if (data?.turnNumber != null && data.turnNumber !== room.game.turnNumber) return reply(ack, { ok: false, error: "That turn has already ended." });
+    if(!turnMatches(room.game,room.matchId,data))return reply(ack,{ok:false,error:"That turn has already ended. Refresh the game."});
     const before = room.game;
     const after = playCard(before, data?.cardId, data?.color ?? null);
     if (after === before) {
@@ -666,8 +740,7 @@ io.on("connection", (socket) => {
     const problem = checkTurn(room, socket);
     if (problem) return reply(ack, { ok: false, error: problem });
 
-    if (data?.matchId!=null&&data.matchId!==room.matchId)return reply(ack,{ok:false,error:"Match ended."});
-    if (data?.turnNumber != null && data.turnNumber !== room.game.turnNumber) return reply(ack, { ok: false, error: "That turn has already ended." });
+    if(!turnMatches(room.game,room.matchId,data))return reply(ack,{ok:false,error:"That turn has already ended. Refresh the game."});
     room.game = drawForCurrentPlayer(room.game);
     reply(ack, { ok: true });
     afterMove(io, room, true);
@@ -678,6 +751,7 @@ io.on("connection", (socket) => {
       const room = currentRoom(socket);
       if (!room?.game||room.recovering) return reply(ack, { ok: false, error: "No game is in progress or restoring." });
       if (expireIfDue(io, room)) return reply(ack, { ok: false, error: "That turn has ended." });
+      if(!eventMatches(room.game,room.matchId,_data))return reply(ack,{ok:false,error:"That action is no longer current. Refresh the game."});
       const seat = seatOf(room, socket.id);
       if(seat<0)return reply(ack,{ok:false,error:"Spectators cannot play."});
       const next = action(room.game, seat);
@@ -689,14 +763,14 @@ io.on("connection", (socket) => {
   }
 
   socket.on("disconnect", () => {
-    exitVoice(io,currentRoom(socket),socket.id);
+    exitVoice(io,currentRoom(socket),socket.id,community.blocked);
     queue.delete(socket.id);
     const room=currentRoom(socket),p=room?.players.find(x=>x.id===socket.id);
     if(p&&room.recovering){p.away=true;sendRoomUpdate(io,room)}else if(p&&socket.handshake.auth.recover===true){
       p.away=true;cover(room);sendRoomUpdate(io,room);
       p.timer=setTimeout(()=>{if(p.away&&p.id===socket.id)leaveCurrentRoom(io,socket)},room.game?30000:120000);
     }else leaveCurrentRoom(io, socket);
-    console.log(`Disconnected: ${socket.id}`);
+    if(process.env.DEBUG_GAME==="1")console.log(`Disconnected: ${socket.id}`);
   });
 });
 

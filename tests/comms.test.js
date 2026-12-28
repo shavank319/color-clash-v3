@@ -113,7 +113,7 @@ test("Simulated browser microphone, peer handshake, ICE, mute, leave and permiss
 test("Compressed static files match plain responses and retain cache policy",async t=>{
   const {serve}=await import("../server/serve.js")
   const {createServer,get}=await import("node:http")
-  const {gunzipSync}=await import("node:zlib")
+  const {gunzipSync,brotliDecompressSync}=await import("node:zlib")
   const {existsSync}=await import("node:fs")
   if(!existsSync("dist/index.html.gz"))return t.skip("Run npm run build first")
   const server=createServer(serve)
@@ -131,10 +131,13 @@ test("Compressed static files match plain responses and retain cache policy",asy
   const html=await load("/online","gzip;q=0")
   assert.ok(!html.headers["content-encoding"])
   const path=html.data.toString().match(/src="(\/assets\/[^"]+\.js)"/)[1]
-  const zipped=await load(path,"gzip, br"),plain=await load(path,"identity")
+  const zipped=await load(path,"gzip"),plain=await load(path,"identity")
   assert.deepEqual(gunzipSync(zipped.data),plain.data)
   assert.ok(zipped.data.length<plain.data.length)
   assert.match(zipped.headers["cache-control"],/immutable/)
+  const preferred=await load(path,"gzip, br")
+  assert.equal(preferred.headers["content-encoding"],"br")
+  assert.deepEqual(brotliDecompressSync(preferred.data),plain.data)
 })
 
 test("Players can join voice, chat and hang up during an active turn",{timeout:10000},async t=>{

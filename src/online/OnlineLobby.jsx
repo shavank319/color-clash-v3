@@ -77,12 +77,17 @@ function ConnectedLobby() {
   const [queue,setQueue]=useState("");
   const [ping,setPing]=useState(null),[transport,setTransport]=useState("");
   const [reaction,setReaction]=useState("");
+  const hiddenComms=useRef([]);
+  const setHiddenComms=useCallback(values=>{hiddenComms.current=values},[]);
   const [rating,setRating]=useState(1000);
   const [copied, setCopied] = useState(false);
   const replay=useRef([]);
   const lastGameView = useRef(null);
   const lastRoomPlayers=useRef([]);
   const inFlight = useRef(false);
+  const requestEpoch=useRef(0);
+  const timeSample=useRef(null);
+  const spectatorRoom=useRef(null);
   const autoLaunched = useRef(false);
   const savedNameOnArrival = useRef(name.trim());
   const [room, setRoom] = useState(null); // The room you're in: { code, players }, or null
@@ -92,29 +97,73 @@ function ConnectedLobby() {
   const [message, setMessage] = useState(() => serverUrl ? "" : "Online server URL is missing. Set VITE_SOCKET_URL in the frontend deployment.");
 
   useEffect(() => {
-    let hide;
-    function react({name,emoji}){
+    let hide,resumeTimer,disposed=false,pingPending=false,pingEpoch=0;
+    function react({name,emoji,from}){
+      if(hiddenComms.current.includes(from))return;
       setReaction(name+" "+emoji);clearTimeout(hide);hide=setTimeout(()=>setReaction(""),2100);
     }
-    function closed(){setRoom(null);setView(null);setMessage("The room closed.")}
+    function closed(){sessionStorage.removeItem("ccTicket");spectatorRoom.current=null;lastGameView.current=null;setRoom(null);setView(null);setHistory([]);setMessage("The room closed.")}
+    function seatReplaced(){closed();setMessage("This seat was resumed in another connection.");}
     function ticket(token){sessionStorage.setItem("ccTicket",token);window.history.replaceState(null,"","/online")}
     function checkPing(){
-      if(!socket.connected)return;
-      const start=performance.now();socket.timeout(4000).emit("pingGame",{},(err,r)=>{setPing(err||!r?.ok?null:Math.round(performance.now()-start));setTransport(socket.io.engine?.transport?.name||"");});
+      if(!socket.connected||document.hidden||pingPending)return;
+      pingPending=true;const epoch=++pingEpoch;
+      const start=performance.now(),wall=Date.now();
+      socket.timeout(4000).emit("pingGame",{},(err,r)=>{
+        if(disposed||epoch!==pingEpoch)return;
+        pingPending=false;if(!socket.connected)return;
+        const elapsed=performance.now()-start;
+        if(!err&&r?.ok&&typeof r.serverTime==="number")timeSample.current={offset:r.serverTime-(wall+elapsed/2),at:performance.now()};
+        setPing(err||!r?.ok?null:Math.round(elapsed));setTransport(socket.io.engine?.transport?.name||"");
+      });
     }
     const interval=setInterval(checkPing,8000);
-    const roomNotice=m=>setMessage(m);socket.on("roomNotice",roomNotice);socket.on("reaction",react);socket.on("closed",closed);socket.on("ticket",ticket);
+    const roomNotice=m=>setMessage(m);socket.on("roomNotice",roomNotice);socket.on("reaction",react);socket.on("closed",closed);socket.on("ticket",ticket);socket.on("seatReplaced",seatReplaced);
+    function refresh(){
+      if(!socket.connected||!lastRoomPlayers.current.length)return;
+      const v=lastGameView.current;
+      const hint=v?{matchId:v.matchId,seat:v.seat,stateVersion:v.stateVersion,turnDeadline:v.turnDeadline,recovering:!!v.recovering}:{};
+      socket.timeout(4000).emit("syncRoom",hint,()=>{});
+    }
+    function foreground(){if(!document.hidden){checkPing();refresh()}}
+    document.addEventListener("visibilitychange",foreground);
     function onConnect() {
-      checkPing();
+      clearTimeout(resumeTimer);checkPing();
       const token=sessionStorage.getItem("ccTicket");
-      if(token&&!location.search){
-        autoLaunched.current=true;
-        socket.timeout(5000).emit("resumeSeat",token,(err,res)=>{
-          if(err||!res?.ok){sessionStorage.removeItem("ccTicket");setMessage("The saved seat is no longer available.")}
-        });
-      }
-      setConnected(true);
       setMessage("");
+      if(token&&!location.search){
+        autoLaunched.current=true;setConnected(false);setMessage("Restoring your seat…");
+        const restore=(attempt=0)=>{
+          if(disposed||!socket.connected)return;
+          socket.timeout(5000).emit("resumeSeat",sessionStorage.getItem("ccTicket")||token,(err,res)=>{
+            if(disposed||!socket.connected)return;
+            if(err){
+              setMessage("Still restoring your seat…");
+              resumeTimer=setTimeout(()=>restore(attempt+1),Math.min(3000,500*(attempt+1)));
+              return;
+            }
+            setConnected(true);
+            if(!res?.ok){
+              if(res?.code==="SEAT_EXPIRED"||res?.error==="Seat expired."){
+                sessionStorage.removeItem("ccTicket");setMessage("The saved seat is no longer available.");
+              }else{
+                setMessage(res?.error||"Could not restore the seat. Retrying…");
+                resumeTimer=setTimeout(()=>restore(attempt+1),1500);
+              }
+            }else setMessage("");
+          });
+        };
+        restore();
+      }else{
+        setConnected(true);
+        if(spectatorRoom.current){
+          const payload=spectatorRoom.current;
+          socket.timeout(5000).emit("watch",payload,(err,r)=>{
+            if(disposed||!socket.connected)return;
+            if(err||!r?.ok){spectatorRoom.current=null;setMessage("Could not restore spectator view. Join again.")}
+          });
+        }
+      }
     }
     function onConnectError(err) {
       setConnected(false);
@@ -122,12 +171,11 @@ function ConnectedLobby() {
       console.error("Socket connection failed:", err.message);
     }
     function onDisconnect() {
+      clearTimeout(resumeTimer);requestEpoch.current++;timeSample.current=null;pingEpoch++;pingPending=false;
       setConnected(false);setQueue("");setPing(null);setTransport("");
       setRoom(null);
       setView(null);
-      lastGameView.current = null;
       lastRoomPlayers.current=[];
-      setHistory([]);
       setPendingWildId(null);
       setBusy(false);
       inFlight.current = false;
@@ -137,19 +185,25 @@ function ConnectedLobby() {
       const prior=lastRoomPlayers.current;
       if(prior.length && data.players.some(p=>!prior.includes(p.id)))sound("join");
       lastRoomPlayers.current=data.players.map(p=>p.id);
+      if(data.playing===false){lastGameView.current=null;setView(null);setHistory([]);setPendingWildId(null);}
       setInvite(null);setQueue("");setRoom(data);
     }
     function onGameState(data) {
       const previous=lastGameView.current;
-      const isNew=!previous || (previous.winner!==null && data.winner===null);
-      const clockOffset=previous && previous.turnDeadline===data.turnDeadline ? previous.clockOffset : typeof data.serverNow==="number"?data.serverNow-Date.now():0;
+      const isNew=!previous||previous.matchId!==data.matchId;
+      if(!isNew&&(data.turnNumber<previous.turnNumber||(data.lastEvent?.id??0)<(previous.lastEvent?.id??0)))return;
+      const duplicate=!isNew&&previous.lastEvent?.id===data.lastEvent?.id&&previous.turnNumber===data.turnNumber;
+      const sample=timeSample.current;
+      const clockOffset=sample&&performance.now()-sample.at<25000?sample.offset:previous&&previous.turnDeadline===data.turnDeadline?previous.clockOffset:typeof data.serverNow==="number"?data.serverNow-Date.now():0;
       const nextView={...data,clockOffset};
       lastGameView.current=nextView;
-      replay.current=[...(isNew?[]:replay.current.slice(-99)),frame(data)];
-      setHistory(old=>isNew?[data.lastAction]:[data.lastAction,...old].slice(0,12));
-      if(data.winner!=null&&data.seat>=0)finish(data.names[data.seat],data.matchId,(data.ranked?"Ranked · ":"Online · ")+data.mode,(teamMode(data.mode)?data.winner%2===data.seat%2:data.winner===data.seat),replay.current);
+      if(!duplicate){
+        replay.current=[...(isNew?[]:replay.current.slice(-99)),frame(data)];
+        setHistory(old=>isNew?[data.lastAction]:[data.lastAction,...old].slice(0,12));
+        if(data.winner!=null&&data.seat>=0)finish(data.names[data.seat],data.matchId,(data.ranked?"Ranked · ":"Online · ")+data.mode,(teamMode(data.mode)?data.winner%2===data.seat%2:data.winner===data.seat),replay.current);
+        setPendingWildId(null);
+      }
       setView(nextView);
-      setPendingWildId(null);
       setMessage("");
     }
     function onGameStopped({ reason }) {
@@ -170,7 +224,7 @@ function ConnectedLobby() {
     if (serverUrl) socket.connect();
 
     return () => {
-      clearInterval(interval);clearTimeout(hide);
+      disposed=true;requestEpoch.current++;clearInterval(interval);clearTimeout(hide);clearTimeout(resumeTimer);document.removeEventListener("visibilitychange",foreground);socket.off("seatReplaced",seatReplaced);
       socket.off("ticket",ticket);socket.off("closed",closed);socket.off("roomNotice",roomNotice);socket.off("reaction",react);
       socket.off("connect", onConnect);
       socket.off("connect_error", onConnectError);
@@ -185,21 +239,26 @@ function ConnectedLobby() {
   const me = room?.players.find((p) => p.id === socket.id);
   const isHost = Boolean(me?.isHost);
   const gameOver = view !== null && view.winner !== null;
-  const myTurn = view !== null && !view.recovering && !gameOver && view.currentPlayer === view.seat;
+  const myTurn = connected && view !== null && !view.recovering && !gameOver && view.currentPlayer === view.seat;
 
-  useMatchFeedback({haptics:prefs.haptics,seat:view?.seat,event:view?.lastEvent,winner:view?.winner,won:gameOver&&(teamMode(view.mode)?view.winner%2===view.seat%2:view.winner===view.seat),deadline:view?.turnDeadline,clockOffset:view?.clockOffset,yourTurn:myTurn,sound});
+  useMatchFeedback({matchId:view?.matchId,haptics:prefs.haptics,seat:view?.seat,event:view?.lastEvent,winner:view?.winner,won:gameOver&&(teamMode(view.mode)?view.winner%2===view.seat%2:view.winner===view.seat),deadline:view?.turnDeadline,clockOffset:view?.clockOffset,yourTurn:myTurn,sound});
 
   const send = useCallback((event, payload = {}, onSuccess = () => {}) => {
     if (!socket.connected) return setMessage("Not connected to the game server.");
     if (inFlight.current) return;
     if(["createRoom","joinRoom","findMatch"].includes(event)&&payload.name)localStorage.setItem("guestName",payload.name.trim());
     inFlight.current = true;
+    const epoch=++requestEpoch.current;
     setBusy(true);
     setMessage("");
     socket.timeout(8000).emit(event, payload, (err, res) => {
+      if(epoch!==requestEpoch.current)return;
       inFlight.current = false;
       setBusy(false);
-      if (err) return setMessage("Server did not respond. Please try again.");
+      if (err){
+        if(socket.connected)socket.timeout(4000).emit("syncRoom",{},()=>{});
+        return setMessage("Server did not respond. Checking the latest room state.");
+      }
       if (!res?.ok) {
         if(event==="joinRoom"){
           setMessage(res?.error==="No room has that code." ? "Room not found. Ask the host to keep the room open and send a fresh invite link." : res?.error || "Unable to join.")
@@ -208,6 +267,8 @@ function ConnectedLobby() {
         }
         return setMessage(res?.error || "The action failed.")
       }
+      if(event==="watch")spectatorRoom.current=payload;
+      if(["joinRoom","createRoom","findMatch","leaveRoom"].includes(event))spectatorRoom.current=null;
       onSuccess(res);
     });
   }, []);
@@ -233,7 +294,7 @@ function ConnectedLobby() {
       if (!socket.connected || autoLaunched.current) return;
       autoLaunched.current = true;
       if(!savedNameOnArrival.current||!name.trim()){if(mode==="create")setMessage("Enter a name and choose Create room.");return;}
-      if (mode === "create") createRoom();
+      if (mode === "create") document.getElementById("create-room")?.scrollIntoView({block:"start"});
       else if (mode === "join" && joinCode.length === 4) joinRoom();
     }, 0);
     return () => clearTimeout(timer);
@@ -290,9 +351,9 @@ function ConnectedLobby() {
   if (view) {
     if (gameOver) {
       status =
-        view.winner === view.seat
+        !spectator&&(teamMode(view.mode)?view.winner%2===view.seat%2:view.winner===view.seat)
           ? "You win!"
-          : `${view.names[view.winner]} wins!`;
+          : teamMode(view.mode)?`Team ${view.winner%2?"B":"A"} wins!`:`${view.names[view.winner]} wins!`;
     } else if (myTurn) {
       status = "Your turn";
     } else {
@@ -329,9 +390,9 @@ function ConnectedLobby() {
     {queue&&!room&&<section className="panel stack"><h2>Searching · {queue}</h2><p>Waiting for another player in this queue.</p><Button onClick={()=>send("cancelSearch",{},()=>setQueue(""))}>Cancel search</Button></section>}
     {!queue&&!room&&!view&&<main className="online-main">
       {invite&&<section className="cup-strip" role="status"><strong>@{invite.from} invited you to {invite.mode}</strong><Button onClick={()=>{if(!name.trim()){setJoinCode(invite.code);document.getElementById("join-friend")?.scrollIntoView();setInvite(null)}else {setJoinCode(invite.code);send("joinRoom",{name,code:invite.code,password:joinPassword})}}}>Accept invitation</Button><Button variant="ghost" onClick={()=>setInvite(null)}>Dismiss</Button></section>}
-      <section className="hero"><div className="hero-copy"><p className="eyebrow">V400 · CHAT &amp; VOICE</p><h1>Bring your <span>friends.</span></h1><p>Create a room or join with a code. The chat panel opens when you take a seat. Join voice whenever you’re ready.</p></div><HeroCards/></section>
-      <Modes mode={deck} change={setDeck}/><Account connected={connected} setName={setName} prefs={prefs} setPrefs={setPrefs}/><Party connected={connected} mode={deck}/><Community connected={connected} setPrefs={setPrefs}/><Brackets mode={deck} connected={connected}/><div className="online-grid">
-        <section className="panel stack"><h2>Play online</h2><label className="field"><span>Your name</span><input maxLength={MAX_NAME_LENGTH} value={name} onChange={e=>setName(e.target.value)} placeholder="Player"/></label><div className="two-buttons"><Button disabled={!connected||busy||!name.trim()} onClick={()=>find(false)}>{teamMode(deck)?"Quick 2v2":"Quick match"}</Button><Button disabled={!connected||busy||!name.trim()} variant="secondary" onClick={()=>find(true)}>{teamMode(deck)?"Ranked 2v2":"Ranked duel"}</Button></div>
+      <section className="hero"><div className="hero-copy"><p className="eyebrow">ONLINE ARENA</p><h1>Bring your <span>friends.</span></h1><p>Create a room or join with a code. The chat panel opens when you take a seat. Join voice whenever you’re ready.</p></div><HeroCards/></section>
+      <div className="online-grid">
+        <section className="panel stack" id="create-room"><h2>Play online</h2><label className="field"><span>Your name</span><input maxLength={MAX_NAME_LENGTH} value={name} onChange={e=>setName(e.target.value)} placeholder="Player"/></label><Modes mode={deck} change={setDeck}/><div className="two-buttons"><Button disabled={!connected||busy||!name.trim()} onClick={()=>find(false)}>{teamMode(deck)?"Quick 2v2":"Quick match"}</Button><Button disabled={!connected||busy||!name.trim()} variant="secondary" onClick={()=>find(true)}>{teamMode(deck)?"Ranked 2v2":"Ranked duel"}</Button></div>
         <label className="field">Room password (optional)<input type="password" autoComplete="new-password" minLength={4} maxLength={64} value={roomPassword} onChange={e=>setRoomPassword(e.target.value)}/></label><label className="field"><span>Room format</span><select value={cup} onChange={e=>{setCup(Number(e.target.value));setListed(false);setPublicCup(false)}}><option value="0">Single match</option><option value="2">Private cup · First to 2 wins</option><option value="3">Private cup · First to 3 wins</option></select></label>
         {cup>0&&<label className="field-row"><input type="checkbox" checked={publicCup} onChange={e=>{setPublicCup(e.target.checked);setListed(e.target.checked)}}/> List as a public cup</label>}{cup>0&&<small>2–10 players · All players vote between rounds. Leaving the cup resets the standings.</small>}
         <details><summary>Room settings</summary><div className="stack">
@@ -341,13 +402,13 @@ function ConnectedLobby() {
         <section className="panel stack" id="join-friend"><h2>Join a friend</h2>
         <label className="field"><span>Player name</span><input maxLength={MAX_NAME_LENGTH} value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your name"/></label>
         {message&&<p role="status">{message}</p>}
-        <label className="field"><span>Room code</span><input className="room-code-input" maxLength={4} value={joinCode} onChange={e=>{setMessage("");setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))}} placeholder="ABCD"/></label><Button disabled={!connected||busy||!name.trim()||joinCode.length!==4} onClick={joinRoom}>Join room →</Button><label className="field">Room password (if required)<input type="password" autoComplete="off" maxLength={64} value={joinPassword} onChange={e=>setJoinPassword(e.target.value)}/></label><Button variant="secondary" disabled={!connected||busy||joinCode.length!==4} onClick={()=>send("watch",{code:joinCode,password:joinPassword})}>Watch room</Button><Button variant="ghost" onClick={()=>send("publicRooms",{},r=>{setOpen(r.open);setWatching(r.watching||[])})}>Browse public rooms</Button>{open?.length===0&&<p>No open rooms yet.</p>}{open?.map(r=><Button key={r.code} disabled={!name.trim()} variant="secondary" onClick={()=>send("joinRoom",{name,code:r.code})}>{r.mode}{r.cup?" · Cup to "+r.cup:""} · {r.count}/10 · Join {r.code}</Button>)}{watching.map(r=><Button key={r.code} variant="ghost" onClick={()=>send("watch",{code:r.code})}>Watch {r.mode} · {r.count} players · {r.code}</Button>)}</section>
-      </div>
+        <label className="field"><span>Room code</span><input className="room-code-input" maxLength={4} value={joinCode} onChange={e=>{setMessage("");setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))}} placeholder="ABCD"/></label><Button disabled={!connected||busy||!name.trim()||joinCode.length!==4} onClick={joinRoom}>Join room →</Button><label className="field">Room password (if required)<input type="password" autoComplete="off" maxLength={64} value={joinPassword} onChange={e=>setJoinPassword(e.target.value)}/></label><Button variant="secondary" disabled={!connected||busy||joinCode.length!==4} onClick={()=>send("watch",{code:joinCode,password:joinPassword})}>Watch room</Button><Button variant="ghost" onClick={()=>send("publicRooms",{},r=>{setOpen(r.open);setWatching(r.watching||[])})}>Browse public rooms</Button>{open?.length===0&&<p>No open rooms yet.</p>}{open?.map(r=><Button key={r.code} disabled={!name.trim()} variant="secondary" onClick={()=>send("joinRoom",{name,code:r.code})}>{r.mode}{r.cup?" · Cup to "+r.cup:""} · {r.count}/{r.capacity||10} · Join {r.code}</Button>)}{watching.map(r=><Button key={r.code} variant="ghost" onClick={()=>send("watch",{code:r.code})}>Watch {r.mode} · {r.count} players · {r.code}</Button>)}</section>
+      </div><div className="social-stack stack"><Account connected={connected} setName={setName} prefs={prefs} setPrefs={setPrefs}/><Party connected={connected} mode={deck}/><Community connected={connected} setPrefs={setPrefs}/><Brackets mode={deck} connected={connected}/></div>
     </main>}
     {room?.recovering&&<div className="notice" role="status">Restoring saved room · all players must reconnect within two minutes. Timer paused.</div>}{room&&<div className="mode-line">{spectator?"Spectating":room.ranked?(teamMode(room.mode)?"Ranked 2v2":"Ranked duel"):room.quick?"Quick match":"Room "+room.code} · {room.mode} · {room.seconds?room.seconds+"s":"Untimed"} · {room.size} cards · {ping==null?"Checking connection":ping+" ms"+(transport?" · "+(transport==="websocket"?"WebSocket":"Polling fallback"):"")}{away&&" · Reconnecting "+away}{gameOver&&" · Rematch votes "+room.votes.length+"/"+room.players.length}</div>}
     {spectator&&<div className="notice">Spectator view · Take a player seat to use chat and voice.</div>}
     {room?.bracket&&<div className="notice">Competition match · after finishing, leave the room and refresh your bracket.</div>}{room?.cup&&<section className="cup-strip" aria-label="Cup standings"><strong>🏆 {room.cup.champion!=null?room.players[room.cup.champion]?.name+" wins the cup":"Private cup · First to "+room.cup.target}</strong>{room.players.map((p,i)=><span key={p.id}>{p.name} <b>{room.cup.wins[i]||0}</b></span>)}{gameOver&&<small>{room.votes.length}/{room.players.length} ready</small>}</section>}
-    {room&&me&&<RoomComms key={room.code} room={room} target={view&&!gameOver?talkTarget:null} inMatch={!!view&&!gameOver}/>}
+    {room&&me&&<RoomComms key={room.code} room={room} onHidden={setHiddenComms} target={view&&!gameOver?talkTarget:null} inMatch={!!view&&!gameOver}/>}
     {room&&view&&!spectator&&<div className="reactions">{["👏","🔥","😂","😮","💚","Good game!","Nice move!","One more?",...emotes.filter((_,i)=>prefs.collection?.emote==="emote-"+i)].map(e=><button key={e} onClick={()=>socket.emit("react",e)}>{e}</button>)}</div>}
     {room&&reaction&&<div className="reaction" role="status">{reaction}</div>}
     {room&&!view&&room.quick&&<div className="notice">Opponent left. Leave to start another search.</div>}
@@ -361,7 +422,7 @@ function ConnectedLobby() {
         </section>
       </div>
     </main>}
-    {room&&view&&<GameBoard commsRef={me&&!spectator?setTalkTarget:null} duration={view.duration} rules={view} event={view.lastEvent} motion={prefs.motion} deadline={view.turnDeadline} clockOffset={view.clockOffset} names={view.names} counts={view.handCounts} current={view.currentPlayer} seat={view.seat} winner={view.winner} top={view.top} currentColor={view.currentColor} drawCount={view.drawCount} direction={view.direction} status={status} notice={message||(busy?"Waiting for server…":"")} lastAction={view.lastAction} history={history} hand={view.myHand} canInteract={myTurn&&!busy&&!view.recovering} onCard={handleCardClick} onDraw={drawCard} selected={pendingWildId} onChoose={color=>sendPlay(pendingWildId,color)} onCancel={()=>setPendingWildId(null)} canCall={!view.recovering&&!gameOver&&!busy&&((myTurn&&view.myHand.length===2&&view.unoCalledBy!==view.seat)||view.unoPending===view.seat)} onCall={()=>send("callUno")} canCatch={!view.recovering&&!spectator&&!gameOver&&!busy&&view.unoPending!=null&&view.unoPending!==view.seat} onCatch={()=>send("catchUno")} onReplay={!room.bracket&&!spectator&&!room.votes.includes(view.seat)?()=>send("vote"):null} replayLabel={room.cup?(room.cup.champion!=null?"Vote for new cup":"Vote for next round"):"Vote for rematch"} onExit={leaveRoom} heading={spectator?"Spectating":"Your hand"} waiting={spectator?"Hands are private":null} waitingReplay="Waiting for rematch votes." isYouWinner={gameOver&&(teamMode(view.mode)?view.winner%2===view.seat%2:view.winner===view.seat)}/>}
+    {room&&view&&<GameBoard matchId={view.matchId} quality={prefs.dataSaver?"low":prefs.quality} commsRef={me&&!spectator?setTalkTarget:null} duration={view.duration} rules={view} event={view.lastEvent} motion={prefs.motion} deadline={view.turnDeadline} clockOffset={view.clockOffset} names={view.names} counts={view.handCounts} current={view.currentPlayer} seat={view.seat} winner={view.winner} top={view.top} currentColor={view.currentColor} drawCount={view.drawCount} direction={view.direction} status={status} notice={message||(busy?"Waiting for server…":"")} lastAction={view.lastAction} history={history} hand={view.myHand} canInteract={myTurn&&!busy&&!view.recovering} onCard={handleCardClick} onDraw={drawCard} selected={pendingWildId} onChoose={color=>sendPlay(pendingWildId,color)} onCancel={()=>setPendingWildId(null)} canCall={!spectator&&!view.out?.includes(view.seat)&&!view.recovering&&!gameOver&&!busy&&((myTurn&&view.myHand.length===2&&view.unoCalledBy!==view.seat)||view.unoPending===view.seat)} onCall={()=>send("callUno",{matchId:view.matchId,eventId:view.lastEvent?.id})} canCatch={!view.out?.includes(view.seat)&&!view.recovering&&!spectator&&!gameOver&&!busy&&view.unoPending!=null&&view.unoPending!==view.seat} onCatch={()=>send("catchUno",{matchId:view.matchId,eventId:view.lastEvent?.id})} onReplay={!room.bracket&&!spectator&&!room.votes.includes(view.seat)?()=>send("vote",{matchId:view.matchId}):null} replayLabel={room.cup?(room.cup.champion!=null?"Vote for new cup":"Vote for next round"):"Vote for rematch"} onExit={leaveRoom} heading={spectator?"Spectating":"Your hand"} waiting={spectator?"Hands are private":null} waitingReplay="Waiting for rematch votes." isYouWinner={!spectator&&gameOver&&(teamMode(view.mode)?view.winner%2===view.seat%2:view.winner===view.seat)}/>}
     {(!view||gameOver)&&<section className="online-score-panel panel stack"><div className="section-head"><h2>Online leaderboard</h2><span className="preset-symbol">♛</span></div><Button variant="secondary" onClick={openScores} disabled={!connected||busy}>View rankings</Button><small><a href="/help.html">Help &amp; support</a> · <a href="/privacy.html">Privacy</a></small><Button variant="secondary" disabled={!connected||busy} onClick={()=>{setModal("ladder");setScores(null);send("ladder",{team:teamMode(deck)},r=>{setScores(r.scores);setRating(r.mine);setSeason({name:r.season+" · "+r.region+" · Placement "+r.placements+"/5",scores:r.seasonScores});setStanding(r.position?"Your rank · #"+r.position+" of "+r.total:"Complete a ranked duel to place")})}}>Ranked leaderboard</Button></section>}
     {dialogs}
   </div>;

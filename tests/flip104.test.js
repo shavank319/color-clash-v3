@@ -68,10 +68,10 @@ test("Two online seats see only reverse faces, updated through flip and draw. Sp
     return [one,two]
   }
   const [start,other]=await move(a,"startGame")
-  const [flipped,second]=await move(a,"playCard",{cardId:start.myHand[0].id})
+  const [flipped,second]=await move(a,"playCard",{cardId:start.myHand[0].id,matchId:start.matchId,turnNumber:start.turnNumber})
   assert.equal(flipped.dark,true)
   assert.deepEqual(flipped.opponentBacks[1],other.myHand.map(face))
   assert.deepEqual(second.myHand.map(face),start.opponentBacks[1])
-  const [drawn]=await move(b,"drawCard")
+  const [drawn]=await move(b,"drawCard",{matchId:second.matchId,turnNumber:second.turnNumber})
   assert.equal(drawn.opponentBacks[1].length,8)
 })

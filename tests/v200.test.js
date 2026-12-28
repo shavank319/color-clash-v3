@@ -74,7 +74,7 @@ test('Password rooms, host authorization, restart recovery, private account expo
  assert.equal((await ask(b,'roomChat',{code:room.code,text:'blocked'})).ok,false)
  const ga=event(a,'gameState'),gb=event(b,'gameState')
  assert.ok((await ask(a,'startGame')).ok)
- const [va,vb]=await Promise.all([ga,gb]);assert.equal(va.myHand.length,vb.myHand.length)
+ const [va,vb]=await Promise.all([ga,gb]);assert.equal(va.myHand.length,va.handCounts[va.seat]);assert.equal(vb.myHand.length,vb.handCounts[vb.seat]);assert.deepEqual(va.handCounts,vb.handCounts)
  assert.equal((await ask(outsider,'watch',{code:room.code,password:'wrong'})).ok,false)
  await srv.stop();srv=await launch(env)
  a=await client({recover:true});b=await client({recover:true})

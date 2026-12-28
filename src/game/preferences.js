@@ -1,6 +1,7 @@
 import {itemById} from "./collection";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {modeMusicWave} from "./modeMusic.js";
+import {eventPresentation,motionEventKey} from "./presentation.js";
+import {modeMusicWaveAsync} from "./modeMusic.js";
 import { createSoundEngine } from "./audio.js";
 
 function playClip(pool,clip,volume){
@@ -48,17 +49,25 @@ export function useGameAudio(prefs,mode,dark) {
     window.addEventListener("cc-voice-active",change)
     return ()=>window.removeEventListener("cc-voice-active",change)
   },[])
+  const voiceRef=useRef(talking);voiceRef.current=talking;
   useEffect(()=>{
     if(!prefs.music||prefs.dataSaver)return;
-    const wave=modeMusicWave(mode,dark);
-    const generated=wave?URL.createObjectURL(new Blob([wave],{type:"audio/wav"})):null;
-    const a=new Audio(generated||"/mix"+track+".mp3");
-    player.current=a;a.loop=true;a.volume=live.current.musicVolume;
-    const resume=()=>{if(document.hidden)a.pause();else if(a.paused)a.play().catch(()=>{})};
-    resume();document.addEventListener("visibilitychange",resume);window.addEventListener("pointerdown",resume);
-    return ()=>{a.pause();if(generated){a.removeAttribute("src");URL.revokeObjectURL(generated)}player.current=null;document.removeEventListener("visibilitychange",resume);window.removeEventListener("pointerdown",resume)};
+    let a,generated,disposed=false;const controller=new AbortController();
+    const resume=()=>{if(!a)return;if(document.hidden)a.pause();else if(a.paused)a.play().catch(()=>{})};
+    // Defer synthesis until after the current UI update; cached loops reuse bytes.
+    const load=async()=>{
+      if(disposed)return;
+      let wave;try{wave=await modeMusicWaveAsync(mode,dark,{signal:controller.signal})}catch{}
+      if(disposed)return;
+      generated=wave?URL.createObjectURL(new Blob([wave],{type:"audio/wav"})):null;
+      a=new Audio(generated||"/mix"+track+".mp3");
+      player.current=a;a.loop=true;a.volume=live.current.musicVolume*(voiceRef.current?.22:1);resume()
+    };
+    const timer=setTimeout(load,0);
+    document.addEventListener("visibilitychange",resume);window.addEventListener("pointerdown",resume);
+    return ()=>{disposed=true;controller.abort();clearTimeout(timer);if(a){a.pause();if(generated){a.removeAttribute("src");URL.revokeObjectURL(generated)}if(player.current===a)player.current=null}document.removeEventListener("visibilitychange",resume);window.removeEventListener("pointerdown",resume)};
   },[track,mode,dark,prefs.music,prefs.dataSaver]);
-  useEffect(()=>{if(player.current)player.current.volume=prefs.musicVolume*(talking?.22:1)},[prefs.musicVolume,talking,track,prefs.music]);
+  useEffect(()=>{if(player.current)player.current.volume=prefs.musicVolume*(talking?.22:1)},[prefs.musicVolume,talking,track,mode,dark,prefs.music]);
   const clips=useRef([]);
   const engine = useRef(null);
   useEffect(() => {
@@ -67,7 +76,7 @@ export function useGameAudio(prefs,mode,dark) {
     engine.current=audio;
     const unlock=()=>{audio.unlock()};
     const click=e=>{if(e.target instanceof Element && e.target.closest("button:not(:disabled),a[href],select,input[type=checkbox]"))audio.play("click")};
-    const visibility=()=>{audio.configure({},!document.hidden)};
+    const visibility=()=>{audio.configure({},!document.hidden);if(document.hidden){clips.current.forEach(a=>a?.pause());if(window.speechSynthesis)window.speechSynthesis.cancel()}};
     window.addEventListener("pointerdown",unlock,true);
     window.addEventListener("keydown",unlock,true);
     document.addEventListener("click",click,true);
@@ -75,23 +84,29 @@ export function useGameAudio(prefs,mode,dark) {
     visibility();
     return ()=>{window.removeEventListener("pointerdown",unlock,true);window.removeEventListener("keydown",unlock,true);document.removeEventListener("click",click,true);document.removeEventListener("visibilitychange",visibility);audio.dispose();engine.current=null;clips.current.forEach(a=>a.pause());clips.current=[]};
   },[]);
-  useEffect(()=>{engine.current?.configure({...prefs,music:false})},[prefs]);
+  useEffect(()=>{
+    engine.current?.configure({...prefs,music:false,voiceActive:talking});
+    const volume=prefs.sfxVolume*(talking?.42:1);
+    clips.current.forEach(a=>{if(!a)return;if(!prefs.sound||prefs.dataSaver||volume<=0)a.pause();else a.volume=volume});
+    if(!prefs.announcements&&typeof window!=="undefined")window.speechSynthesis?.cancel();
+  },[prefs,talking]);
   return useCallback(kind=>{
     const clip=({flip:0,eclipse:0,swap:0,shadow:1,blast:1,nova:1,tick:2})[kind];
-    if(clip===undefined||live.current.dataSaver)return engine.current?.play(kind);
-    if(live.current.sound&&!document.hidden)playClip(clips.current,clip,live.current.sfxVolume)
+    if(engine.current?.play(kind)||clip===undefined||live.current.dataSaver)return;
+    if(live.current.sound&&!document.hidden&&live.current.sfxVolume>0)playClip(clips.current,clip,live.current.sfxVolume*(voiceRef.current?.42:1))
   },[]);
 }
 
 // Use committed game events, not click guesses. UNO and server re-renders cannot
 // replay the previous sound. Countdown warnings only play for the human acting.
-export function useMatchFeedback({event, winner, won, deadline, clockOffset=0, yourTurn, sound, haptics=false, seat}) {
+export function useMatchFeedback({matchId,event, winner, won, deadline, clockOffset=0, yourTurn, sound, haptics=false, seat}) {
   const previous=useRef(null);
   useEffect(()=>{
-    if(!event){previous.current=null;return}
-    if(previous.current===event.id)return;
-    previous.current=event.id;
-    sound(event.kind);
+    if(!event)return;
+    const key=motionEventKey(matchId,event);
+    if(previous.current===key)return;
+    previous.current=key;
+    sound(eventPresentation(event)?.key||event.kind);
     if(haptics&&!document.hidden&&navigator.vibrate){
       if(event.target===seat&&event.amount>0)navigator.vibrate([25,40,25]);
       else if(event.actor===seat&&event.card)navigator.vibrate(12);
@@ -105,16 +120,23 @@ export function useMatchFeedback({event, winner, won, deadline, clockOffset=0, y
         if(phrase){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(phrase);utterance.volume=.6;utterance.lang=prefs.language==="hi"?"hi-IN":"en-US";window.speechSynthesis.speak(utterance)}
       }
     }catch{}
-  },[event,winner,won,sound,haptics,seat]);
+  },[matchId,event,winner,won,sound,haptics,seat]);
+  const warning=useRef({key:null,last:null});
   useEffect(()=>{
     if(!yourTurn||deadline==null||winner!=null)return;
-    sound("turn");
-    let last=-1;
+    const key=String(matchId??"match")+":"+deadline;
+    if(warning.current.key!==key){
+      warning.current={key,last:null};
+      if(!document.hidden)sound("turn");
+    }
     const tick=()=>{
+      if(document.hidden)return;
       const remaining=Math.ceil((deadline-Date.now()-clockOffset)/1000);
-      if(remaining>=1&&remaining<=5&&remaining!==last){last=remaining;sound("tick")}
+      if(remaining>=1&&remaining<=5&&(warning.current.last==null||remaining<warning.current.last)){
+        warning.current.last=remaining;sound("tick")
+      }
     };
-    tick();const timer=setInterval(tick,100);
+    tick();const timer=setInterval(tick,150);
     return ()=>clearInterval(timer);
-  },[deadline,yourTurn,winner,sound,clockOffset]);
+  },[matchId,deadline,yourTurn,winner,sound,clockOffset]);
 }

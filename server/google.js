@@ -7,6 +7,7 @@ export function googleAuth(db,env=process.env,request=fetch,identifyKey=()=>null
  const origin=enabled?new URL(env.PUBLIC_ORIGIN).origin:""
  const redirect=origin+"/auth/google/callback"
  const pending=new Map(),sessions=new Map()
+ const accountDigest=handle=>db.prepare("SELECT digest FROM users WHERE handle=?").get(handle)?.digest
  const cookie=(key,val,age)=>key+"="+val+"; Path=/; Max-Age="+age+"; HttpOnly; Secure; SameSite=Lax"
  const readCookie=(req,key)=>req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith(key+"="))?.slice(key.length+1)
  function prune(map){for(const [k,v] of map)if(v.expires<Date.now())map.delete(k)}
@@ -19,15 +20,16 @@ export function googleAuth(db,env=process.env,request=fetch,identifyKey=()=>null
   if(!enabled){json(res,503,{error:"Google sign-in is not configured."});return true}
   prune(pending);prune(sessions)
   if((u.pathname==="/auth/google/start"&&req.method==="GET")||(u.pathname==="/auth/google/link"&&req.method==="POST")){
-   let linkHandle=null
+   let linkHandle=null,linkDigest=null
    if(u.pathname==="/auth/google/link"){
     if(req.headers.origin!==origin){json(res,403,{error:"Origin mismatch."});return true}
     try{let raw="";for await(const part of req){raw+=part;if(raw.length>2048)throw Error("Too large")}linkHandle=identifyKey(JSON.parse(raw).key)}catch{}
-    if(!linkHandle){json(res,403,{error:"Valid existing account required."});return true}
+    linkDigest=linkHandle&&accountDigest(linkHandle)
+    if(!linkHandle||!linkDigest){json(res,403,{error:"Valid existing account required."});return true}
    }
    if(pending.size>=500){json(res,429,{error:"Try again later."});return true}
    const state=random(32),verifier=random(32),challenge=createHash("sha256").update(verifier).digest("base64url")
-   pending.set(state,{verifier,linkHandle,expires:Date.now()+600000})
+   pending.set(state,{verifier,linkHandle,linkDigest,expires:Date.now()+600000})
    const url=new URL("https://accounts.google.com/o/oauth2/v2/auth")
    for(const [k,v] of Object.entries({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:redirect,response_type:"code",scope:"openid",state,code_challenge:challenge,code_challenge_method:"S256"}))url.searchParams.set(k,v)
    if(linkHandle){res.setHeader("Set-Cookie",cookie("cc_oauth",state,600));json(res,200,{url:url.href})}else go(res,url.href,[cookie("cc_oauth",state,600)]);return true
@@ -47,6 +49,7 @@ export function googleAuth(db,env=process.env,request=fetch,identifyKey=()=>null
     if(typeof sub!=="string"||!sub||sub.length>255)throw Error()
     let handle=db.prepare("SELECT handle FROM google_accounts WHERE subject=?").get(sub)?.handle
     if(record.linkHandle){
+     if(accountDigest(record.linkHandle)!==record.linkDigest)throw Error("Account credentials changed")
      if(handle&&handle!==record.linkHandle)throw Error("Google identity already belongs to another account")
      const existing=db.prepare("SELECT subject FROM google_accounts WHERE handle=?").get(record.linkHandle)
      if(existing&&existing.subject!==sub)throw Error("Existing Google identity already linked")
@@ -61,8 +64,9 @@ export function googleAuth(db,env=process.env,request=fetch,identifyKey=()=>null
       db.prepare("INSERT INTO google_accounts VALUES(?,?)").run(sub,handle);db.exec("COMMIT")
      }catch(e){db.exec("ROLLBACK");throw e}
     }
-    if(sessions.size>=500)throw Error()
-    const ticket=random(32);sessions.set(ticket,{handle,expires:Date.now()+60000})
+    const userDigest=accountDigest(handle)
+    if(!userDigest||sessions.size>=500)throw Error()
+    const ticket=random(32);sessions.set(ticket,{handle,userDigest,expires:Date.now()+60000})
     go(res,origin+"/online?google=1",[cookie("cc_oauth","",0),cookie("cc_session",ticket,60)])
    }catch{json(res,502,{error:"Google sign-in could not finish. Return to the game and retry."})}
    return true
@@ -71,6 +75,7 @@ export function googleAuth(db,env=process.env,request=fetch,identifyKey=()=>null
    const ticket=readCookie(req,"cc_session"),s=sessions.get(ticket)
    if(req.headers.origin!==origin||!s){json(res,403,{error:"Session expired."});return true}
    sessions.delete(ticket)
+   if(accountDigest(s.handle)!==s.userDigest){json(res,403,{error:"Session expired."});return true}
    const key=random(24)
    db.prepare("INSERT INTO login_keys VALUES(?,?)").run(digest(key),s.handle)
    res.setHeader("Set-Cookie",cookie("cc_session","",0));json(res,200,{key});return true

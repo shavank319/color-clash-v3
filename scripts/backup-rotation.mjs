@@ -1,6 +1,6 @@
 // Optional operator-run periodic backup; only configured directory, no production action by default.
 import {spawn} from 'node:child_process'
-import {mkdirSync,readdirSync,statSync,rmSync} from 'node:fs'
+import {mkdirSync,readdirSync,statSync,rmSync,existsSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 const root=process.env.BACKUP_DIRECTORY
 if(!root)throw Error('Set BACKUP_DIRECTORY and ACCOUNT_DB before running.')
@@ -13,7 +13,7 @@ async function cycle(){
  const name='cc-backup-'+new Date().toISOString().replaceAll(':','-')
  try{
   await new Promise((ok,fail)=>{const child=spawn(process.execPath,['scripts/backup.mjs',join(dir,name)],{stdio:'inherit'});child.on('error',fail);child.on('exit',code=>code===0?ok():fail(Error('Backup failed')) )})
-  const copies=readdirSync(dir).filter(n=>/^cc-backup-\d{4}-\d{2}-\d{2}T[\d.-]+Z$/.test(n)&&statSync(join(dir,n)).isDirectory()).sort().reverse()
+  const copies=readdirSync(dir).filter(n=>/^cc-backup-\d{4}-\d{2}-\d{2}T[\d.-]+Z$/.test(n)&&statSync(join(dir,n)).isDirectory()&&existsSync(join(dir,n,'manifest.json'))).sort().reverse()
   for(const n of copies.slice(keep))rmSync(join(dir,n),{recursive:true})
  }catch(e){console.error(e.message);process.exitCode=1}finally{busy=false}
 }

@@ -25,3 +25,82 @@
 .practice-metrics span{border:1px solid var(--line);border-radius:12px;padding:5px 9px;font-size:.8rem;}
 .party-panel button:focus-visible,.mode-practice button:focus-visible,.event-panel input:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
 @media(max-width:480px){.party-panel .two-buttons{display:grid;grid-template-columns:1fr}.party-panel .field-row{flex-wrap:wrap}.event-panel input{max-width:100%;min-width:0;}}
+
+/* Mobile-first arena refresh: focused setup, a single selected mode, and real card examples. */
+body{background:radial-gradient(ellipse at 12% 0%,#183b48 0%,transparent 50%),radial-gradient(ellipse at 100% 40%,#292341 0%,transparent 52%),#091321}
+.app-shell{--accent:#baff73}
+.app-shell .app-header{border-radius:18px;padding:12px 18px;margin-top:14px;gap:10px;border:1px solid #90b5df29;background:linear-gradient(120deg,#152a38,#171b32);box-shadow:0 10px 28px #0003}
+.app-shell .hero{background:radial-gradient(ellipse at 76% 30%,#5d4eb27a,transparent 55%),radial-gradient(ellipse at 0% 100%,#1f84704d,transparent 65%),linear-gradient(125deg,#12283a,#201b35);border-radius:26px}
+.hero::before{background-image:linear-gradient(115deg,transparent 49%,#bdece910 50%,transparent 51%);background-size:60px 60px;opacity:1}
+.hero h1 span{background:linear-gradient(90deg,#c6ff72,#7cf0d8);background-clip:text;color:transparent}
+.panel{background:linear-gradient(135deg,#162536,#111b2a);border:1px solid #8bb3d629;box-shadow:0 10px 30px #0002}
+.mode-picker{display:grid;gap:10px;min-width:0}
+.mode-field select{width:100%;font-size:1rem;font-weight:750;padding:13px 14px;min-height:48px;border:1px solid #a6d4ed45;border-radius:13px;background:#111c2b;color:#f6f9fc}
+.mode-preview{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;padding:14px;background:linear-gradient(130deg,color-mix(in srgb,var(--mode-accent) 13%,#142335),#10192a);border:1px solid color-mix(in srgb,var(--mode-accent) 45%,transparent);border-radius:15px}
+.mode-preview strong{display:block;font-size:1.12rem;color:var(--mode-accent)}
+.mode-preview span:not(.mode-emblem){display:block;font-size:.75rem;color:#cbd4df;margin:3px 0}
+.mode-preview p{font-size:.83rem;line-height:1.45;margin:5px 0 0;color:#dbe5ef}
+.mode-emblem{display:grid;place-items:center;width:56px;height:56px;background:color-mix(in srgb,var(--mode-accent) 18%,#101929);border-radius:16px;color:var(--mode-accent);font-size:2rem;border:1px solid color-mix(in srgb,var(--mode-accent) 48%,transparent)}
+.power-guide{border:1px solid #91bad12e;border-radius:12px;background:#0e1b2a;padding:8px 10px;min-width:0}
+.power-guide summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:32px;font-weight:800;list-style:none;font-size:.83rem}
+.power-guide summary::-webkit-details-marker{display:none}
+.power-guide summary::after{content:"⌄";margin-left:auto;color:var(--accent)}
+.power-guide[open] summary::after{content:"⌃"}
+.power-guide summary small{margin-left:auto;color:#91a6bd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:38%;font-size:.7rem}
+.power-icon{color:var(--accent)}
+.power-guide>p{font-size:.8rem;margin:8px 0;line-height:1.45;color:#cbd7e4}
+.power-list{display:grid;gap:8px;max-height:280px;overflow:auto;overscroll-behavior:contain}
+.power-entry{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;padding:8px;border-radius:10px;background:#1a2a3c}
+.power-card{--card-width:36px;display:grid;place-items:center}
+.power-entry strong{font-size:.82rem}.power-entry p{font-size:.76rem;line-height:1.4;color:#c5d3e1;margin:2px 0 0}
+.power-card .cc-action-name,.power-card .cc-color-symbol{display:none}
+.campaign-panel summary{font-weight:800;cursor:pointer}.campaign-panel[open]>button{margin-top:6px;width:100%}
+.social-stack{margin:16px 0}
+:root[data-motion=on]:not([data-quality=low]) .mode-emblem{animation:mode-reveal .38s ease-out}
+@keyframes mode-reveal{from{opacity:.5;transform:scale(.85) rotate(-10deg)}to{opacity:1;transform:none}}
+.impact-ring{position:absolute;z-index:-1;top:38px;left:50%;width:58px;height:58px;border:2px solid var(--burst,#aaff75);border-radius:50%;transform:translate(-50%,-50%);animation:impact-expand .65s ease-out both;pointer-events:none}
+@keyframes impact-expand{from{scale:.35;opacity:.9}to{scale:2.6;opacity:0}}
+.burst-pulse{--burst:#61efce}.burst-shield{--burst:#87c6ff}.burst-mystery{--burst:#df9cff}
+:root[data-quality=low] .impact-ring{display:none}
+@media(max-width:640px){
+ .app-shell{padding:0 10px max(12px,env(safe-area-inset-bottom));max-width:100%}
+ .app-shell .app-header{margin:8px 0 10px;padding:9px 10px;flex-wrap:wrap;gap:6px;min-height:0}
+ .app-header .brand{font-size:1rem}.header-right{gap:5px;justify-content:flex-start}
+ .header-right .icon-button{min-width:36px;min-height:36px}.profile-chip{max-width:120px}
+ .app-shell .hero{padding:17px 14px;gap:12px;min-height:150px;margin-bottom:12px;border-radius:19px}
+ .hero h1{font-size:clamp(1.5rem,6vw,2.1rem)}.hero p:not(.eyebrow){font-size:.79rem;line-height:1.45}
+ .hero-cards{flex-basis:116px;height:100px;--card-width:56px}.hero-card{left:calc(50% - 28px)}
+ .hero-card-a{transform:translateX(-34px) rotate(-24deg)}.hero-card-b{transform:translateX(-12px) rotate(-9deg)}.hero-card-c{transform:translateX(12px) rotate(10deg)}.hero-card-d{transform:translateX(34px) rotate(24deg)}
+ .hero:hover .hero-card-a{transform:translateX(-34px) rotate(-24deg)}.hero:hover .hero-card-d{transform:translateX(34px) rotate(24deg)}
+ .menu-grid,.online-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .panel{padding:13px;border-radius:17px}.stack{gap:10px}
+ .talk-entry{padding:12px;margin-bottom:12px;gap:8px}.talk-entry p{font-size:.78rem}
+ .count-grid{gap:6px}.count-btn{min-height:44px}
+ .preset-grid{gap:6px}.preset-button{min-width:0;padding:9px 4px}.preset-button strong{font-size:.77rem}
+ .mode-preview{padding:10px;grid-template-columns:45px minmax(0,1fr)}.mode-emblem{width:45px;height:45px;font-size:1.6rem}
+ .cc-dialog{width:calc(100% - 20px);max-height:88dvh;padding:14px}
+ .game-grid .hand-panel{padding:9px 9px max(9px,env(safe-area-inset-bottom));border-radius:15px;--card-width:68px}
+ .hand-panel .power-guide{padding:4px 8px;margin:3px 0}
+ .hand-panel .power-list{max-height:180px}
+ .hand-cards{gap:7px;scroll-padding-inline:6px}
+ .game-actions .btn{min-height:44px}
+ .turn-banner h2{font-size:1rem}.turn-banner p{font-size:.76rem}
+ .online-main,.board-main,.game-grid{min-width:0}
+ .impact-ring{top:29px}
+}
+@media(max-width:360px){.hero-cards{flex-basis:87px;--card-width:47px}.app-shell .hero{gap:5px}.mode-preview{grid-template-columns:36px minmax(0,1fr)}.mode-emblem{width:36px;height:36px}.hand-panel .power-guide summary small{display:none}}
+@media(max-height:530px) and (orientation:landscape){.hand-panel .power-guide{margin:0;padding:0 6px}.hand-panel .power-guide summary{min-height:24px}.hand-panel .power-list{max-height:110px}}
+@media(prefers-reduced-motion:reduce){.impact-ring,.mode-emblem{animation:none!important}}
+.login-shell .login-art{background:radial-gradient(ellipse at 60% 45%,#684bb7a6,transparent 60%),linear-gradient(145deg,#173c40,#1a2039);border-bottom:1px solid #a3e5dd25}
+.login-card{border-radius:26px;box-shadow:0 20px 85px #0007}
+.login-text h1{color:#f5fbff;letter-spacing:-.04em}
+.talk-entry{margin-top:16px}
+@media(max-width:640px){
+ .login-shell{padding:12px;align-items:start;padding-top:max(20px,env(safe-area-inset-top))}
+ .login-shell .login-card{min-height:0;box-shadow:0 20px 65px #0006}
+ .login-shell .login-art{gap:12px;padding:19px 12px 12px}
+ .login-shell .login-art .hero-cards{display:block;width:150px;height:92px;--card-width:52px}
+ .login-shell .login-text{padding:20px 16px;gap:15px}
+ .login-shell .login-art .brand{font-size:1.5rem}
+ .talk-entry{margin-top:12px}
+}

@@ -1,4 +1,4 @@
-import {useState,useEffect} from "react"
+import {useState,useEffect,useRef} from "react"
 import {socket} from "./socket"
 import Button from "../components/Button"
 export function tier(r){return ["Bronze","Silver","Gold","Platinum","Diamond","Master","Grandmaster","Champion","Legend"][Math.max(0,Math.min(8,Math.floor(r/500)))]}
@@ -11,9 +11,11 @@ export default function Account({connected,setName,prefs,setPrefs}){
  const [handle,setHandle]=useState("")
  const [user,setUser]=useState()
  const [message,note]=useState("")
+ const [authBusy,setAuthBusy]=useState(false)
+ const authAttempt=useRef(0)
  function activateKey(k){
    if(!/^[a-f0-9]{48}$/.test(k))return note("Check your access key.")
-   localStorage.setItem("ccAccess",k);setKey(k);socket.disconnect().connect()
+   authAttempt.current++;setUser(null);setAuthBusy(true);note("Verifying access key…");localStorage.setItem("ccAccess",k);setKey(k);socket.disconnect().connect()
  }
  function sync(action){
   socket.timeout(5000).emit("community",{action,prefs},(err,r)=>{if(err||!r?.ok)return note(r?.error||"Sync failed.");if(action==="syncLoad"){if(!r.data)return note("No saved preferences.");setPrefs(p=>({...p,...r.data.prefs}));note("Saved settings restored.")}else note("Settings saved to account.")})
@@ -32,17 +34,28 @@ export default function Account({connected,setName,prefs,setPrefs}){
   })
  }
  function request(action,target=handle){
+   if(!socket.connected)return note("Reconnect and try again.")
+   const id=socket.id,epoch=authAttempt.current,stored=localStorage.getItem("ccAccess")
+   if(action==="register")setAuthBusy(true)
    socket.timeout(5000).emit("account",{action,handle:target},(err,r)=>{
-    if(err||!r?.ok)return note(r?.error||"Reconnect and try again.")
+    if(id!==socket.id||epoch!==authAttempt.current)return
+    if(action==="register"||action==="me")setAuthBusy(false)
+    if(err||!r?.ok){
+      if(action==="me"&&!err&&r?.error==="Enter a valid private access key."){
+        setUser(null)
+        if(localStorage.getItem("ccAccess")===stored)localStorage.removeItem("ccAccess")
+      }
+      return note(r?.error||"Reconnect and try again.")
+    }
     note("")
     if(r.code){setRecovery(r.code);return}
     if(r.key){setHandle("");activateKey(r.key);return}
-    setUser(r.user);setName(r.user.handle);localStorage.setItem("guestName",r.user.handle)
+    if(r.user){setUser(r.user);setName(r.user.handle);localStorage.setItem("guestName",r.user.handle)}
    })
  }
  useEffect(()=>{
    function refresh(){if(socket.connected&&localStorage.getItem("ccAccess"))request("me")}
-   if(connected)refresh()
+   if(connected)refresh();else{setUser(null);setAuthBusy(false)}
    socket.on("friendChange",refresh)
    const midnight=setInterval(()=>{if(user&&user.day!==new Date().toISOString().slice(0,10))refresh()},60000)
    return ()=>{socket.off("friendChange",refresh);clearInterval(midnight)}
@@ -51,9 +64,9 @@ export default function Account({connected,setName,prefs,setPrefs}){
  <div className="stack">
  <p>Keep your private key safe. Anyone with it can use your account. Save a copy before signing out.</p>
  {!user&&<>{google&&<a className="btn btn-secondary" href="/auth/google/start">Sign in with Google</a>}<label className="field">New handle<input maxLength={12} value={handle} onChange={e=>setHandle(e.target.value)}/></label>
- <Button disabled={!connected} onClick={()=>request("register")}>Create account</Button></>}
+ <Button disabled={!connected||authBusy} onClick={()=>request("register")}>Create account</Button></>}
  <label className="field">Private access key<input type="password" autoComplete="off" readOnly={!!user} value={key} onChange={e=>setKey(e.target.value.trim())}/></label>
- {!user?<><Button onClick={()=>activateKey(key)}>Sign in with key</Button><label className="field">Recovery code<input type="password" value={recovery} onChange={e=>setRecovery(e.target.value.trim())}/></label><Button variant="secondary" onClick={()=>socket.timeout(5000).emit("account",{action:"recover",handle,code:recovery},(err,r)=>err||!r?.key?note(r?.error||"Recovery failed."):activateKey(r.key))}>Recover account using handle</Button></>:<>
+ {!user?<><Button disabled={!connected||authBusy} onClick={()=>activateKey(key)}>Sign in with key</Button><label className="field">Recovery code<input type="password" value={recovery} onChange={e=>setRecovery(e.target.value.trim())}/></label><Button variant="secondary" disabled={!connected||authBusy} onClick={()=>{const id=socket.id;setAuthBusy(true);socket.timeout(5000).emit("account",{action:"recover",handle,code:recovery},(err,r)=>{if(id!==socket.id)return;setAuthBusy(false);if(err||!r?.key)note(r?.error||"Recovery failed.");else{setRecovery("");activateKey(r.key)}})}}>Recover account using handle</Button></>:<>
  <Button variant="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(key);note("Private key copied. Store it securely.")}catch{note("Select the key field and copy manually.")}}}>Copy my private key</Button>
  {google&&<Button variant="secondary" onClick={linkGoogle}>Link Google to this account</Button>}<div className="two-buttons"><Button variant="secondary" onClick={()=>sync("syncSave")}>Save device settings to account</Button><Button variant="secondary" onClick={()=>sync("syncLoad")}>Restore account settings</Button></div><Button variant="secondary" onClick={()=>request("backup")}>Generate one-time recovery code</Button>{recovery&&<label className="field">Save this recovery code privately<input readOnly value={recovery}/></label>}
  <div className="two-buttons"><Button variant="secondary" onClick={()=>privacy("export")}>Export account data</Button><Button variant="ghost" onClick={()=>privacy("delete")}>Delete account</Button></div><strong>{user.games} online games · {user.wins} wins · Level {1+Math.floor(user.xp/200)}</strong>
